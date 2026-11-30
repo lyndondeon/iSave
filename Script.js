@@ -2,7 +2,8 @@
 // iSave - MAIN SCRIPT
 // =====================================================
 // This one file is used by every page:
-// index.html (login), createaccount.html, and dashboard.html.
+// index.html, createaccount.html, dashboard.html, transactions.html,
+// banks.html, and loans.html.
 // Each "setup" function checks if its page is open,
 // and quietly does nothing on the other pages.
 //
@@ -818,12 +819,12 @@ function setupLogin() {
 // format    = (optional) changes how the value looks
 
 const TRANSACTION_COLUMNS = [
-    { key: "Date",     label: "Date",               className: "cell-date",     format: formatDate },
-    { key: "Transaction", label: "Type / Payroll",   className: "cell-payroll",  format: formatTransactionType },
-    { key: "Sender",   label: "Sender",             className: "cell-sender" },
-    { key: "Amount",   label: "Amount",             className: "cell-amount",   format: formatPeso },
-    { key: "Reciever", label: "Receiver",           className: "cell-receiver" }, // "Reciever" is how it's spelled in the database
-    { key: "Purpose",  label: "Purpose/Definition", className: "cell-purpose" }
+    { key: "Date", label: "Date", className: "cell-date", format: formatDate },
+    { key: "Transaction", label: "Transaction", className: "cell-transaction" },
+    { key: "Category", label: "Category", className: "cell-category" },
+    { key: "Type", label: "Type", className: "cell-type" },
+    { key: "PaymentSource", label: "Payment source", className: "cell-source" },
+    { key: "Amount", label: "Amount", className: "cell-amount" }
 ];
 
 // -----------------------------------------------------
@@ -860,31 +861,52 @@ function formatDate(value) {
 
 }
 
-// 1 -> "First cutoff", 2 -> "Second cutoff"
-function formatPayroll(value) {
-
-    const payrollNames = {
-        "1": "First cutoff",
-        "2": "Second cutoff"
-    };
-
-    return payrollNames[String(value)] ?? value;
-
+function getTransactionType(transaction) {
+    const type = String(transaction.Type || "").toLowerCase();
+    if (type === "income" || type === "expenses" || type === "transfer") return type;
+    const name = String(transaction.Transaction || "").toLowerCase();
+    if (name === "bank transfer") return "transfer";
+    if (name === "expenses" || name === "loan" || name.startsWith("pay loan:") || name.startsWith("add loan:")) return "expenses";
+    return "income";
 }
 
-function formatTransactionType(value, transaction) {
-    return value === "Payroll" ? formatPayroll(transaction.Payroll) : (value || "");
+function getTransactionTitle(transaction) {
+    const name = String(transaction.Transaction || "");
+    if (transaction.Type) return name;
+    if (name === "Expenses") return transaction.ExpenseName || transaction.Purpose || name;
+    if (name === "Loan" && /^loan payment:\s*/i.test(transaction.Purpose || "")) {
+        return String(transaction.Purpose).replace(/^loan payment:\s*/i, "Pay Loan: ");
+    }
+    return name || transaction.Purpose || "Transaction";
 }
 
-// Dates 26–10 belong to the first cutoff; dates 11–25 belong to the second.
-function getPayrollForDate(value) {
-    if (!value) return null;
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    if (!match) return null;
-    const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-    if (date.getFullYear() !== Number(match[1]) || date.getMonth() !== Number(match[2]) - 1 || date.getDate() !== Number(match[3])) return null;
-    const day = date.getDate();
-    return day >= 26 || day <= 10 ? 1 : 2;
+function getTransactionCategory(transaction) {
+    if (transaction.Category) return transaction.Category;
+    const type = getTransactionType(transaction);
+    if (type === "transfer") return "Bank Transfer";
+    if (type === "expenses") return /^loan payment:/i.test(transaction.Purpose || "") ? "Pay Loan" : "Expenses";
+    return transaction.Transaction === "Daily Allowance" ? "Daily Allowance" : "Payroll";
+}
+
+function getTransactionPaymentSource(transaction, accounts) {
+    if (transaction.BankAccountID && accounts.has(transaction.BankAccountID)) {
+        return accounts.get(transaction.BankAccountID);
+    }
+    return transaction.PaymentSource || transaction.Sender || "Cash";
+}
+
+function formatTransactionAmount(transaction) {
+    const indicator = getTransactionType(transaction) === "income"
+        ? "+"
+        : getTransactionType(transaction) === "expenses" ? "-" : "=";
+    return `${indicator}${formatPeso(Math.abs(Number(transaction.Amount) || 0))}`;
+}
+
+function createTransactionTypeBadge(type) {
+    const badge = document.createElement("span");
+    badge.className = `transaction-type-badge transaction-type-${type}`;
+    badge.textContent = type === "income" ? "Income" : type === "expenses" ? "Expenses" : "Transfer";
+    return badge;
 }
 
 // Today's date as "YYYY-MM-DD" in local time
@@ -899,6 +921,18 @@ function getTodayDate() {
 
     return `${year}-${month}-${day}`;
 
+}
+
+function createOperationId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    window.crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    return Array.from(bytes, (value, index) => {
+        const hex = value.toString(16).padStart(2, "0");
+        return [4, 6, 8, 10].includes(index) ? `-${hex}` : hex;
+    }).join("");
 }
 
 // -----------------------------------------------------
@@ -934,30 +968,32 @@ function updateRecordCount(count) {
 // userId = the logged-in user's id (only their own records are shown)
 async function loadTransactions(tableBody, userId) {
 
-    // Newest first
-    const { data, error } = await db
-        .from("Transactions")
-        .select("*")
-        .eq("UserID", userId)
-        .order("created_at", { ascending: false });
-
-    if (error) throw error;
+    const [transactionResult, accountResult] = await Promise.all([
+        db.from("Transactions").select("*").eq("UserID", userId).order("Date", { ascending: false }),
+        db.from("BankAccounts").select("BankAccountID,Name").eq("UserID", userId)
+    ]);
+    if (transactionResult.error) throw transactionResult.error;
+    if (accountResult.error) throw accountResult.error;
+    const data = transactionResult.data || [];
+    const accounts = new Map((accountResult.data || []).map(account => [account.BankAccountID, account.Name]));
 
     updateRecordCount(data.length);
     const income = data.reduce(function (total, transaction) {
-        return total + (transaction.Transaction === "Payroll" || transaction.Transaction === "Daily Allowance"
+        return total + (getTransactionType(transaction) === "income"
             ? Number(transaction.Amount) || 0
             : 0);
     }, 0);
     const expenses = data.reduce(function (total, transaction) {
-        return total + (transaction.Transaction === "Expenses" || transaction.Transaction === "Loan"
+        return total + (getTransactionType(transaction) === "expenses"
             ? Number(transaction.Amount) || 0
             : 0);
     }, 0);
     const totalIncome = document.getElementById("totalIncome");
     const totalExpenses = document.getElementById("totalExpenses");
+    const totalNetCashFlow = document.getElementById("totalNetCashFlow");
     if (totalIncome) totalIncome.textContent = formatPeso(income);
     if (totalExpenses) totalExpenses.textContent = formatPeso(expenses);
+    if (totalNetCashFlow) totalNetCashFlow.textContent = formatPeso(income - expenses);
 
     if (data.length === 0) {
         showTableMessage(tableBody, "No transactions yet. Click \"Add transaction\" to record your first one.");
@@ -970,22 +1006,24 @@ async function loadTransactions(tableBody, userId) {
 
         const row = document.createElement("tr");
 
-        TRANSACTION_COLUMNS.forEach(function (column) {
-
+        const values = [
+            formatDate(transaction.Date),
+            getTransactionTitle(transaction),
+            getTransactionCategory(transaction),
+            createTransactionTypeBadge(getTransactionType(transaction)),
+            getTransactionPaymentSource(transaction, accounts),
+            formatTransactionAmount(transaction)
+        ];
+        values.forEach(function (value, index) {
             const cell = document.createElement("td");
-            const value = transaction[column.key];
-            const displayValue = column.key === "Purpose" && transaction.Transaction === "Expenses"
-                ? (transaction.Category === transaction.CategoryDefinition
-                    ? transaction.Category
-                    : `${transaction.Category} / ${transaction.CategoryDefinition}`)
-                : value;
-
-            cell.className = column.className;
-            cell.setAttribute("data-label", column.label);
-            cell.textContent = column.format ? column.format(value, transaction) : (displayValue ?? "");
-
+            cell.className = TRANSACTION_COLUMNS[index].className;
+            cell.dataset.label = TRANSACTION_COLUMNS[index].label;
+            if (index === 3) cell.appendChild(value);
+            else {
+                cell.textContent = value;
+                if (index === 5) cell.classList.add(`transaction-${getTransactionType(transaction)}`);
+            }
             row.appendChild(cell);
-
         });
 
         tableBody.appendChild(row);
@@ -1165,6 +1203,14 @@ function validateTransaction(transaction) {
 
     }
 
+    if (transaction.sender === transaction.receiver) {
+        return {
+            fieldId: "receiver",
+            title: "Choose another account",
+            message: "The source and destination accounts must be different."
+        };
+    }
+
     return null;
 
 }
@@ -1178,9 +1224,7 @@ function getSaveProblem(error) {
         return {
             fieldId: null,
             title: "Not allowed to save",
-            message:
-                "Your account can't add transactions yet.\n" +
-                "Add an INSERT policy to the Transactions table in Supabase."
+            message: "Your account cannot record transactions yet. Apply the transaction migrations and check the Supabase RPC permissions."
         };
 
     }
@@ -1193,7 +1237,7 @@ function getSaveProblem(error) {
 
 }
 
-function setupTransactionModal(tableBody, userId, openLoanPayment) {
+function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
 
     const modal = document.getElementById("transactionModal");
     const form = document.getElementById("transactionForm");
@@ -1240,6 +1284,16 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
     let transferAccounts = [];
     let payrollAccounts = [];
     let expenseAccounts = [];
+    let transferOperationId = "";
+    let payrollOperationId = "";
+    let expenseOperationId = "";
+
+    async function refreshAfterSave() {
+        if (typeof afterSave === "function") return afterSave();
+        const refreshes = [loadTransactions(tableBody, userId)];
+        if (document.getElementById("totalBalance")) refreshes.push(loadDashboardBalance(userId));
+        return Promise.all(refreshes);
+    }
 
     async function getRegisteredAccounts() {
         const { data: accounts, error } = await db.from("BankAccounts")
@@ -1297,6 +1351,7 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
 
     async function openBankTransfer() {
         form.reset();
+        transferOperationId = createOperationId();
         document.getElementById("transactionModalTitle").textContent = "Bank Transfer";
         transactionType.value = "Bank Transfer";
         transactionType.disabled = true;
@@ -1324,6 +1379,8 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
 
     async function openPayroll() {
         payrollForm.reset();
+        payrollOperationId = createOperationId();
+        document.getElementById("payrollDate").value = getTodayDate();
         setBankSelectLoading(payrollBank);
         payrollModal.hidden = false;
         document.body.classList.add("no-scroll");
@@ -1366,6 +1423,7 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
 
     async function openExpenses() {
         expensesForm.reset();
+        expenseOperationId = createOperationId();
         expenseDate.value = getTodayDate();
         setBankSelectLoading(expenseBank);
         updateDailyExpensesMode();
@@ -1461,7 +1519,6 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
         // STEP 1: Read the form
         const transaction = {
             date: dateInput.value,
-            payroll: getPayrollForDate(dateInput.value),
             sender: transferAccounts.find(account => account.BankAccountID === senderSelect.value)?.Name || "",
             receiver: transferAccounts.find(account => account.BankAccountID === receiverSelect.value)?.Name || "",
             amount: getValue("amount"),
@@ -1499,16 +1556,13 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
 
             // STEP 4: Save to Supabase
             // (left side = column name in the database)
-            const { error } = await db.from("Transactions").insert({
-                Date: transaction.date,
-                Payroll: transaction.payroll,
-                Sender: transaction.sender,
-                Amount: Number(transaction.amount),
-                Reciever: transaction.receiver,
-                Purpose: transaction.purpose,
-                Transaction: transaction.type
-                // UserID is not added here on purpose:
-                // Supabase fills it in automatically with auth.uid().
+            const { error } = await db.rpc("record_bank_transfer", {
+                p_source_account_id: senderSelect.value,
+                p_destination_account_id: receiverSelect.value,
+                p_amount: Number(transaction.amount),
+                p_date: transaction.date,
+                p_purpose: transaction.purpose,
+                p_operation_id: transferOperationId
             });
 
             if (error) throw error;
@@ -1517,7 +1571,7 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
             setButtonLoading(saveButton, false);
             closeModal();
 
-            Promise.all([loadTransactions(tableBody, userId), loadDashboardBalance(userId)]).catch(function (loadError) {
+            refreshAfterSave().catch(function (loadError) {
                 logError("REFRESH DASHBOARD", loadError);
             });
 
@@ -1538,11 +1592,27 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
         event.preventDefault();
         const account = payrollAccounts.find(item => item.BankAccountID === payrollBank.value);
         const amount = Number(payrollAmount.value);
+        const payrollDate = document.getElementById("payrollDate").value;
+        const dateParts = payrollDate.split("-").map(Number);
+        const parsedDate = dateParts.length === 3 && dateParts.every(Number.isInteger)
+            ? new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2]))
+            : null;
+        const validDate = parsedDate && Number.isFinite(parsedDate.getTime())
+            && parsedDate.toISOString().slice(0, 10) === payrollDate
+            && payrollDate <= getTodayDate();
         if (!account) {
             await showFormProblem({
                 fieldId: "payrollBank",
                 title: "Bank required",
                 message: "Select a registered bank or e-wallet for this payroll deposit."
+            }, "warning");
+            return;
+        }
+        if (!validDate) {
+            await showFormProblem({
+                fieldId: "payrollDate",
+                title: "Invalid payroll date",
+                message: "Choose a valid payroll date that is today or earlier."
             }, "warning");
             return;
         }
@@ -1568,13 +1638,14 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
             const { error } = await db.rpc("record_payroll_transaction", {
                 p_bank_account_id: account.BankAccountID,
                 p_amount: amount,
-                p_date: getTodayDate()
+                p_date: document.getElementById("payrollDate").value,
+                p_operation_id: payrollOperationId
             });
             if (error) throw error;
 
             setButtonLoading(payrollSaveButton, false);
             closePayroll();
-            Promise.all([loadTransactions(tableBody, userId), loadDashboardBalance(userId)]).catch(function (loadError) {
+            refreshAfterSave().catch(function (loadError) {
                 logError("REFRESH DASHBOARD AFTER PAYROLL", loadError);
             });
             await showMessage("success", "Payroll saved", "Your payroll deposit and account balance have been updated.");
@@ -1673,7 +1744,8 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
                 p_expense_name: expenseTitle,
                 p_payment_source: paymentSource,
                 p_bank_account_id: bankAccount ? bankAccount.BankAccountID : null,
-                p_notes: expenseNotes.value.trim() || null
+                p_notes: expenseNotes.value.trim() || null,
+                p_operation_id: expenseOperationId
             });
             if (error) throw error;
 
@@ -1681,7 +1753,7 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
             closeExpenses();
             let refreshed = true;
             try {
-                await Promise.all([loadTransactions(tableBody, userId), loadDashboardBalance(userId)]);
+                await refreshAfterSave();
             } catch (refreshError) {
                 refreshed = false;
                 logError("REFRESH DASHBOARD AFTER EXPENSE", refreshError);
@@ -1721,6 +1793,7 @@ function setupLoanPaymentModal(userId, afterPayment) {
     let schedules = [];
     let payments = [];
     let accounts = [];
+    let paymentOperationId = "";
 
     function cents(value) {
         return Math.round(Number(value) * 100);
@@ -1910,6 +1983,7 @@ function setupLoanPaymentModal(userId, afterPayment) {
 
     async function open(loanId, scheduleId) {
         form.reset();
+        paymentOperationId = createOperationId();
         todayToggle.checked = true;
         autoToggle.checked = false;
         dateInput.disabled = true;
@@ -2014,7 +2088,8 @@ function setupLoanPaymentModal(userId, afterPayment) {
                 p_schedule_id: schedule ? schedule.ScheduleID : null,
                 p_bank_account_id: account.BankAccountID,
                 p_amount: amountCents / 100,
-                p_payment_date: paymentDate
+                p_payment_date: paymentDate,
+                p_operation_id: paymentOperationId
             });
             if (error) throw error;
 
@@ -2119,6 +2194,7 @@ async function setupBanksPage() {
     const storageKey = `isave-bank-accounts:${user.id}`;
     const migratedKey = `${storageKey}:migrated`;
     const nameInput = document.getElementById("bankName");
+    const vendorInput = document.getElementById("bankVendor");
     const balanceInput = document.getElementById("bankBalance");
     const modal = document.getElementById("bankModal");
     const form = document.getElementById("bankForm");
@@ -2126,10 +2202,12 @@ async function setupBanksPage() {
     const closeButton = document.getElementById("closeBankModal");
     const cancelButton = document.getElementById("cancelBank");
     const totalBalance = document.getElementById("totalBalance");
+    const saveButton = form.querySelector('button[type="submit"]');
+    let operationId = "";
 
     async function renderAccounts() {
         const { data: accounts, error: accountError } = await db.from("BankAccounts")
-            .select("BankAccountID,Name,Balance").eq("UserID", user.id).order("Name");
+            .select("BankAccountID,Name,Vendor,Balance").eq("UserID", user.id).order("Name");
         if (accountError) throw accountError;
         const total = accounts.reduce(function (sum, account) { return sum + Number(account.Balance); }, 0);
         if (totalBalance) totalBalance.textContent = formatPeso(total);
@@ -2151,13 +2229,18 @@ async function setupBanksPage() {
             const name = document.createElement("h4");
             name.className = "bank-name";
             name.textContent = account.Name;
+            const vendor = document.createElement("p");
+            vendor.className = "bank-vendor";
+            vendor.textContent = account.Vendor || "";
             const label = document.createElement("p");
             label.className = "bank-balance-label";
             label.textContent = "Available balance";
             const balance = document.createElement("p");
             balance.className = "bank-balance";
             balance.textContent = formatPeso(Number(account.Balance));
-            card.append(name, label, balance);
+            card.append(name);
+            if (vendor.textContent) card.appendChild(vendor);
+            card.append(label, balance);
             grid.appendChild(card);
         });
         content.appendChild(grid);
@@ -2175,6 +2258,7 @@ async function setupBanksPage() {
 
     addButton.addEventListener("click", function () {
         form.reset();
+        operationId = createOperationId();
         modal.hidden = false;
         document.body.classList.add("no-scroll");
         nameInput.focus();
@@ -2188,19 +2272,44 @@ async function setupBanksPage() {
     form.addEventListener("submit", async function (event) {
         event.preventDefault();
         const name = nameInput.value.trim();
+        const vendor = vendorInput.value.trim();
+        const balanceValue = balanceInput.value;
         const balance = Number(balanceInput.value);
-        if (!name || !Number.isFinite(balance) || balance < 0) {
-            await showMessage("warning", "Check account details", "Enter an account name and a valid balance of zero or more.");
+        const cents = Math.round(balance * 100);
+        if (!name || !vendor || !balanceValue || !Number.isFinite(balance) || balance < 0
+            || Math.abs(balance * 100 - cents) > 0.000001) {
+            await showMessage("warning", "Check account details", "Enter a name, vendor, and a valid amount of zero or more with no more than two decimal places.");
             return;
         }
 
+        setButtonLoading(saveButton, true, "Saving...");
         try {
-            const { error: saveError } = await db.from("BankAccounts").insert({ Name: name, Balance: balance });
+            const { data: accountNames, error: namesError } = await db.from("BankAccounts")
+                .select("Name").eq("UserID", user.id);
+            if (namesError) throw namesError;
+            if ((accountNames || []).some(account => String(account.Name).trim().toLowerCase() === name.toLowerCase())) {
+                setButtonLoading(saveButton, false);
+                await showFormProblem({
+                    fieldId: "bankName",
+                    title: "Account name already exists",
+                    message: "Choose a different name. Account names must be unique for your account."
+                }, "warning");
+                return;
+            }
+            const { error: saveError } = await db.rpc("create_bank_account", {
+                p_name: name,
+                p_vendor: vendor,
+                p_balance: cents / 100,
+                p_date: getTodayDate(),
+                p_operation_id: operationId
+            });
             if (saveError) throw saveError;
+            setButtonLoading(saveButton, false);
             closeModal();
             await renderAccounts();
         } catch (saveError) {
             logError("SAVE BANK ACCOUNT", saveError);
+            setButtonLoading(saveButton, false);
             await showMessage("error", "Account not saved", saveError.message || "The account could not be saved.");
         }
     });
@@ -2241,6 +2350,7 @@ function setupAddLoanModal(userId, afterSave) {
     const durationInput = document.getElementById("newLoanDuration");
     const monthlyRequiredInput = document.getElementById("newLoanMonthlyRequired");
     const saveButton = document.getElementById("saveLoanButton");
+    let operationId = "";
 
     function updateMonthlyAmount() {
         const amount = Number(amountInput.value);
@@ -2269,6 +2379,7 @@ function setupAddLoanModal(userId, afterSave) {
 
     openButton.addEventListener("click", function () {
         form.reset();
+        operationId = createOperationId();
         monthlyRequiredInput.value = "yes";
         interestRateInput.value = "0";
         updateMonthlyAmount();
@@ -2345,7 +2456,8 @@ function setupAddLoanModal(userId, afterSave) {
                 p_vendor: vendor,
                 p_date_of_loan: loanDateInput.value,
                 p_duration_months: duration,
-                p_monthly_required: monthlyRequired
+                p_monthly_required: monthlyRequired,
+                p_operation_id: operationId
             });
             if (error) throw error;
 
@@ -2618,54 +2730,174 @@ async function setupLoansPage() {
 async function setupTransactionsPage() {
     const body = document.getElementById("transactionPageBody");
     if (!body) return;
-    setupSidebar(); setupLogout();
+    setupSidebar();
+    setupLogout();
     try {
         const { data: sessionData, error: sessionError } = await db.auth.getSession();
         if (sessionError) throw sessionError;
         if (!sessionData.session) { window.location.replace("index.html"); return; }
+        const userId = sessionData.session.user.id;
         showUserInfo(sessionData.session.user);
-        const [result, accountsResult] = await Promise.all([
-            db.from("Transactions").select("*").eq("UserID", sessionData.session.user.id).order("Date", { ascending: false }),
-            db.from("BankAccounts").select("BankAccountID,Name").eq("UserID", sessionData.session.user.id)
-        ]);
-        if (result.error) throw result.error;
-        const accounts = new Map((accountsResult.data || []).map(account => [account.BankAccountID, account.Name]));
-        const records = (result.data || []).map(item => ({ ...item, category: item.Transaction || "Uncategorized", type: /expense|loan payment/i.test(item.Transaction || "") ? "expense" : "income" }));
-        const search = document.getElementById("transactionSearch"), type = document.getElementById("transactionTypeFilter"), dateMode = document.getElementById("transactionDateFilter"), category = document.getElementById("transactionCategoryFilter"), source = document.getElementById("transactionSourceFilter"), account = document.getElementById("transactionAccountFilter"), from = document.getElementById("transactionDateFrom"), to = document.getElementById("transactionDateTo"), size = document.getElementById("transactionPageSize");
-        [...new Set(records.map(item => item.category))].sort().forEach(value => category.add(new Option(value, value)));
-        [...new Set(records.map(item => item.BankAccountID).filter(Boolean))].forEach(id => { if (accounts.has(id)) account.add(new Option(accounts.get(id), id)); });
+        const search = document.getElementById("transactionSearch");
+        const type = document.getElementById("transactionTypeFilter");
+        const dateMode = document.getElementById("transactionDateFilter");
+        const category = document.getElementById("transactionCategoryFilter");
+        const source = document.getElementById("transactionSourceFilter");
+        const account = document.getElementById("transactionAccountFilter");
+        const from = document.getElementById("transactionDateFrom");
+        const to = document.getElementById("transactionDateTo");
+        const size = document.getElementById("transactionPageSize");
+        let records = [];
+        let accounts = new Map();
         let page = 1;
+
         const filtered = () => records.filter(item => {
-            const d = String(item.Date || "").slice(0, 10), today = getTodayDate(), q = search.value.trim().toLowerCase();
-            const text = [item.Purpose, item.Sender, item.Reciever, item.Transaction, item.category, accounts.get(item.BankAccountID)].join(" ").toLowerCase();
-            if (q && !text.includes(q) || type.value !== "all" && item.type !== type.value || category.value !== "all" && item.category !== category.value) return false;
-            if (source.value === "cash" && item.BankAccountID || source.value === "bank" && !item.BankAccountID || account.value !== "all" && item.BankAccountID !== account.value) return false;
-            if (dateMode.value === "today" && d !== today || dateMode.value === "month" && d.slice(0, 7) !== today.slice(0, 7) || dateMode.value === "year" && d.slice(0, 4) !== today.slice(0, 4)) return false;
-            if (dateMode.value === "week") { const week = new Date(); week.setDate(week.getDate() - ((week.getDay() + 6) % 7)); if (!d || new Date(`${d}T00:00:00`) < week || d > today) return false; }
-            if (dateMode.value === "custom" && (from.value && d < from.value || to.value && d > to.value)) return false;
+            const date = String(item.Date || "").slice(0, 10);
+            const today = getTodayDate();
+            const query = search.value.trim().toLowerCase();
+            const itemType = getTransactionType(item);
+            const itemCategory = getTransactionCategory(item);
+            const paymentSource = getTransactionPaymentSource(item, accounts);
+            const text = [
+                getTransactionTitle(item), item.Purpose, item.Sender, item.Reciever,
+                itemCategory, paymentSource, item.Notes
+            ].join(" ").toLowerCase();
+            if (query && !text.includes(query)) return false;
+            if (type.value !== "all" && itemType !== type.value) return false;
+            if (category.value !== "all" && itemCategory !== category.value) return false;
+            if (source.value === "cash" && paymentSource !== "Cash") return false;
+            if (source.value === "bank" && !item.BankAccountID) return false;
+            if (account.value !== "all" && item.BankAccountID !== account.value) return false;
+            if (dateMode.value === "today" && date !== today) return false;
+            if (dateMode.value === "month" && date.slice(0, 7) !== today.slice(0, 7)) return false;
+            if (dateMode.value === "year" && date.slice(0, 4) !== today.slice(0, 4)) return false;
+            if (dateMode.value === "week") {
+                const week = new Date();
+                week.setDate(week.getDate() - ((week.getDay() + 6) % 7));
+                if (!date || new Date(`${date}T00:00:00`) < week || date > today) return false;
+            }
+            if (dateMode.value === "custom" && ((from.value && date < from.value) || (to.value && date > to.value))) return false;
             return true;
         });
+
         const render = () => {
-            const rows = filtered(), income = rows.filter(x => x.type === "income").reduce((s, x) => s + Number(x.Amount || 0), 0), expenses = rows.filter(x => x.type === "expense").reduce((s, x) => s + Number(x.Amount || 0), 0), pages = Math.max(1, Math.ceil(rows.length / Number(size.value)));
+            const rows = filtered();
+            const income = rows.filter(item => getTransactionType(item) === "income")
+                .reduce((sum, item) => sum + (Number(item.Amount) || 0), 0);
+            const expenses = rows.filter(item => getTransactionType(item) === "expenses")
+                .reduce((sum, item) => sum + (Number(item.Amount) || 0), 0);
+            const pages = Math.max(1, Math.ceil(rows.length / Number(size.value)));
             page = Math.min(page, pages);
-            document.getElementById("pageTotalCount").textContent = rows.length; document.getElementById("pageIncome").textContent = formatPeso(income); document.getElementById("pageExpenses").textContent = formatPeso(expenses); document.getElementById("pageNet").textContent = formatPeso(income - expenses);
-            document.getElementById("transactionResultSummary").textContent = `${rows.length} transactions`;
+            document.getElementById("pageTotalCount").textContent = String(rows.length);
+            document.getElementById("pageIncome").textContent = formatPeso(income);
+            document.getElementById("pageExpenses").textContent = formatPeso(expenses);
+            document.getElementById("pageNet").textContent = formatPeso(income - expenses);
+            document.getElementById("transactionResultSummary").textContent =
+                `${rows.length} ${rows.length === 1 ? "transaction" : "transactions"}`;
             body.replaceChildren();
             const slice = rows.slice((page - 1) * Number(size.value), page * Number(size.value));
-            if (!slice.length) { const tr = body.insertRow(), td = tr.insertCell(); td.colSpan = 7; td.className = "empty-state"; td.textContent = rows.length ? "No transactions match these filters." : "No transactions have been recorded yet."; }
+            if (!slice.length) {
+                const row = body.insertRow();
+                const cell = row.insertCell();
+                cell.colSpan = 7;
+                cell.className = "empty-state";
+                cell.textContent = rows.length ? "No transactions match these filters." : "No transactions have been recorded yet.";
+            }
             slice.forEach(item => {
-                const tr = body.insertRow(), vals = [formatDate(item.Date), item.Purpose || item.Transaction || "Transaction", item.category, item.type === "income" ? "Income" : "Expenses", item.BankAccountID ? accounts.get(item.BankAccountID) || "Bank / E-Wallet" : "Cash", `${item.type === "income" ? "+" : "−"}${formatPeso(item.Amount)}`];
-                vals.forEach((value, i) => { const td = tr.insertCell(); td.textContent = value; td.dataset.label = ["Date", "Transaction", "Category", "Type", "Payment source", "Amount"][i]; if (i === 5) td.className = `cell-amount ${item.type === "income" ? "transaction-income" : "transaction-expense"}`; });
-                const td = tr.insertCell(); td.dataset.label = "Action"; const button = document.createElement("button"); button.type = "button"; button.className = "transaction-view-button"; button.textContent = "View details"; button.addEventListener("click", () => {
-                    const target = document.getElementById("transactionDetailsBody"); target.replaceChildren();
-                    Object.entries({ Date: formatDate(item.Date), Transaction: item.Transaction, Purpose: item.Purpose, Type: item.type === "income" ? "Income" : "Expenses", Amount: formatPeso(item.Amount), Category: item.category, Sender: item.Sender, Receiver: item.Reciever, "Payment source": item.BankAccountID ? accounts.get(item.BankAccountID) || "Bank / E-Wallet" : "Cash" }).forEach(([label, value]) => { if (!value) return; const row = document.createElement("div"); row.className = "transaction-detail-row"; const strong = document.createElement("strong"), span = document.createElement("span"); strong.textContent = label; span.textContent = value; row.append(strong, span); target.appendChild(row); });
-                    document.getElementById("transactionDetailsModal").hidden = false; document.body.classList.add("no-scroll");
-                }); td.appendChild(button);
+                const row = body.insertRow();
+                const values = [
+                    formatDate(item.Date),
+                    getTransactionTitle(item),
+                    getTransactionCategory(item),
+                    createTransactionTypeBadge(getTransactionType(item)),
+                    getTransactionPaymentSource(item, accounts),
+                    formatTransactionAmount(item)
+                ];
+                values.forEach((value, index) => {
+                    const cell = row.insertCell();
+                    cell.dataset.label = ["Date", "Transaction", "Category", "Type", "Payment source", "Amount"][index];
+                    if (index === 3) cell.appendChild(value);
+                    else cell.textContent = value;
+                    if (index === 5) {
+                        cell.className = `cell-amount transaction-${getTransactionType(item)}`;
+                    }
+                });
+                const actionCell = row.insertCell();
+                actionCell.dataset.label = "Action";
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "transaction-view-button";
+                button.textContent = "View details";
+                button.addEventListener("click", () => {
+                    const target = document.getElementById("transactionDetailsBody");
+                    target.replaceChildren();
+                    const details = {
+                        Date: formatDate(item.Date),
+                        Transaction: getTransactionTitle(item),
+                        Category: getTransactionCategory(item),
+                        Type: getTransactionType(item) === "income" ? "Income"
+                            : getTransactionType(item) === "expenses" ? "Expenses" : "Transfer",
+                        Amount: formatTransactionAmount(item),
+                        "Payment source": getTransactionPaymentSource(item, accounts),
+                        Sender: item.Sender,
+                        Receiver: item.Reciever,
+                        Purpose: item.Purpose,
+                        Notes: item.Notes
+                    };
+                    Object.entries(details).forEach(([label, value]) => {
+                        if (!value) return;
+                        const detailRow = document.createElement("div");
+                        detailRow.className = "transaction-detail-row";
+                        const heading = document.createElement("strong");
+                        const content = document.createElement("span");
+                        heading.textContent = label;
+                        content.textContent = String(value);
+                        detailRow.append(heading, content);
+                        target.appendChild(detailRow);
+                    });
+                    document.getElementById("transactionDetailsModal").hidden = false;
+                    document.body.classList.add("no-scroll");
+                });
+                actionCell.appendChild(button);
             });
             const start = rows.length ? (page - 1) * Number(size.value) + 1 : 0;
-            document.getElementById("transactionPageStatus").textContent = `${start}–${Math.min(page * Number(size.value), rows.length)} of ${rows.length}`; document.getElementById("transactionPageNumbers").textContent = `Page ${page} of ${pages}`;
-            document.getElementById("transactionPrevPage").disabled = page <= 1; document.getElementById("transactionNextPage").disabled = page >= pages;
+            document.getElementById("transactionPageStatus").textContent =
+                `${start}–${Math.min(page * Number(size.value), rows.length)} of ${rows.length}`;
+            document.getElementById("transactionPageNumbers").textContent = `Page ${page} of ${pages}`;
+            document.getElementById("transactionPrevPage").disabled = page <= 1;
+            document.getElementById("transactionNextPage").disabled = page >= pages;
         };
+
+        async function reloadTransactions() {
+            const [transactionResult, accountResult] = await Promise.all([
+                db.from("Transactions").select("*").eq("UserID", userId)
+                    .order("Date", { ascending: false }).order("created_at", { ascending: false }),
+                db.from("BankAccounts").select("BankAccountID,Name").eq("UserID", userId)
+            ]);
+            if (transactionResult.error) throw transactionResult.error;
+            if (accountResult.error) throw accountResult.error;
+            records = transactionResult.data || [];
+            accounts = new Map((accountResult.data || []).map(item => [item.BankAccountID, item.Name]));
+
+            const selectedCategory = category.value;
+            category.replaceChildren(new Option("All categories", "all"));
+            [...new Set(records.map(getTransactionCategory))].sort().forEach(value => {
+                category.add(new Option(value, value));
+            });
+            category.value = [...category.options].some(option => option.value === selectedCategory)
+                ? selectedCategory : "all";
+
+            const selectedAccount = account.value;
+            account.replaceChildren(new Option("All accounts", "all"));
+            [...new Set(records.map(item => item.BankAccountID).filter(Boolean))].forEach(id => {
+                if (accounts.has(id)) account.add(new Option(accounts.get(id), id));
+            });
+            account.value = [...account.options].some(option => option.value === selectedAccount)
+                ? selectedAccount : "all";
+            page = 1;
+            render();
+        }
+
         const change = () => { page = 1; render(); };
         [search, type, dateMode, category, source, account, from, to, size].forEach(el => el.addEventListener(el === search ? "input" : "change", change));
         dateMode.addEventListener("change", () => { document.getElementById("customDateFields").hidden = dateMode.value !== "custom"; });
@@ -2673,11 +2905,36 @@ async function setupTransactionsPage() {
         document.getElementById("resetTransactionFilters").addEventListener("click", () => { search.value = ""; [type, dateMode, category, source, account].forEach(el => el.value = "all"); size.value = "10"; from.value = ""; to.value = ""; document.getElementById("customDateFields").hidden = true; document.querySelector(".account-filter").hidden = true; change(); });
         document.getElementById("transactionPrevPage").addEventListener("click", () => { page--; render(); }); document.getElementById("transactionNextPage").addEventListener("click", () => { page++; render(); });
         ["closeTransactionDetails", "dismissTransactionDetails"].forEach(id => document.getElementById(id).addEventListener("click", () => { document.getElementById("transactionDetailsModal").hidden = true; document.body.classList.remove("no-scroll"); }));
-        document.getElementById("addTransactionBtn").addEventListener("click", () => showMessage("info", "Transaction forms unavailable", "This project currently has no Income or Expenses entry forms. Existing transaction entry supports bank transfers and loan payments from the Dashboard."));
-        document.getElementById("exportTransactions").addEventListener("click", () => { const quote = x => `"${String(x ?? "").replace(/"/g, '""')}"`, rows = filtered(), csv = [["Date", "Transaction", "Category", "Type", "Payment source", "Amount", "Sender", "Receiver", "Purpose"], ...rows.map(x => [x.Date, x.Transaction, x.category, x.type, x.BankAccountID ? accounts.get(x.BankAccountID) : "Cash", x.Amount, x.Sender, x.Reciever, x.Purpose])].map(row => row.map(quote).join(",")).join("\r\n"), link = document.createElement("a"); link.href = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" })); link.download = "isave-transactions.csv"; link.click(); URL.revokeObjectURL(link.href); });
-        render();
+        document.getElementById("exportTransactions").addEventListener("click", () => {
+            const quote = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
+            const rows = filtered();
+            const csvRows = [
+                ["Date", "Transaction", "Category", "Type", "Payment source", "Amount", "Sender", "Receiver", "Purpose"],
+                ...rows.map(item => [
+                    item.Date, getTransactionTitle(item), getTransactionCategory(item),
+                    getTransactionType(item), getTransactionPaymentSource(item, accounts),
+                    Math.abs(Number(item.Amount) || 0), item.Sender, item.Reciever, item.Purpose
+                ])
+            ];
+            const csv = csvRows.map(row => row.map(quote).join(",")).join("\r\n");
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+            link.download = "isave-transactions.csv";
+            link.click();
+            URL.revokeObjectURL(link.href);
+        });
+
+        const loanPayment = setupLoanPaymentModal(userId, reloadTransactions);
+        setupTransactionModal(null, userId, loanPayment.open, reloadTransactions);
+        await reloadTransactions();
     } catch (error) {
-        logError("TRANSACTIONS PAGE", error); body.replaceChildren(); const row = body.insertRow(), cell = row.insertCell(); cell.colSpan = 7; cell.className = "empty-state"; cell.textContent = "Unable to load transactions. Refresh the page to try again.";
+        logError("TRANSACTIONS PAGE", error);
+        body.replaceChildren();
+        const row = body.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = 7;
+        cell.className = "empty-state";
+        cell.textContent = "Unable to load transactions. Refresh the page to try again.";
     }
 }
 
