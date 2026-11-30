@@ -956,6 +956,18 @@ select.input option:disabled { color: #a5b0a7; }
     grid-column: 1 / -1;
 }
 
+.form-group[hidden] {
+    display: none;
+}
+
+.expense-toggle-row {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 28px;
+}
+
 .form-group > label,
 .date-label-row > label:first-child {
     font-size: 13px;

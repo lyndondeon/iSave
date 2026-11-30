@@ -1,5 +1,5 @@
--- Loans feature schema. Apply in the Supabase SQL editor after reviewing the
--- existing Transactions table and its RLS policies. This migration is additive.
+-- Bank accounts, loans, and payroll transaction support. Apply in the Supabase
+-- SQL editor after reviewing the existing Transactions table and its RLS policies.
 create table if not exists public."BankAccounts" (
     "BankAccountID" uuid primary key default gen_random_uuid(),
     "UserID" uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -442,9 +442,60 @@ begin
 end;
 $$;
 
+create or replace function public.record_payroll_transaction(
+    p_bank_account_id uuid,
+    p_amount numeric,
+    p_date date
+) returns uuid
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+declare
+    v_user_id uuid := auth.uid();
+    v_account public."BankAccounts"%rowtype;
+    v_payroll integer;
+    v_transaction_id uuid;
+begin
+    if v_user_id is null then raise exception 'Authentication required'; end if;
+    if p_amount is null or p_amount <= 0 or p_amount <> round(p_amount, 2) then
+        raise exception 'Payroll amount must be positive and use no more than two decimal places';
+    end if;
+    if p_date is null or p_date > current_date then raise exception 'Payroll date must be today or earlier'; end if;
+
+    select * into v_account
+    from public."BankAccounts"
+    where "BankAccountID" = p_bank_account_id and "UserID" = v_user_id
+    for update;
+    if not found then raise exception 'Payroll destination account not found'; end if;
+
+    if extract(day from p_date) >= 26 or extract(day from p_date) <= 10 then
+        v_payroll := 1;
+    else
+        v_payroll := 2;
+    end if;
+
+    update public."BankAccounts"
+    set "Balance" = "Balance" + p_amount
+    where "BankAccountID" = p_bank_account_id and "UserID" = v_user_id;
+
+    insert into public."Transactions" (
+        "UserID", "Date", "Payroll", "Sender", "Amount", "Reciever", "Purpose",
+        "Transaction", "BankAccountID"
+    ) values (
+        v_user_id, p_date, v_payroll, 'Payroll', p_amount, v_account."Name",
+        'Payroll deposit', 'Payroll', p_bank_account_id
+    ) returning "TransactionID" into v_transaction_id;
+
+    return v_transaction_id;
+end;
+$$;
+
 revoke all on function public.create_loan_with_schedule(text, numeric, numeric, text, date, integer, boolean) from public;
 grant execute on function public.create_loan_with_schedule(text, numeric, numeric, text, date, integer, boolean) to authenticated;
 revoke all on function public.record_loan_payment(uuid, uuid, uuid, numeric, date) from public;
 grant execute on function public.record_loan_payment(uuid, uuid, uuid, numeric, date) to authenticated;
+revoke all on function public.record_payroll_transaction(uuid, numeric, date) from public;
+grant execute on function public.record_payroll_transaction(uuid, numeric, date) to authenticated;
 
 commit;

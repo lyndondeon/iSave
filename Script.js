@@ -819,7 +819,7 @@ function setupLogin() {
 
 const TRANSACTION_COLUMNS = [
     { key: "Date",     label: "Date",               className: "cell-date",     format: formatDate },
-    { key: "Payroll",  label: "Payroll",            className: "cell-payroll",  format: formatPayroll },
+    { key: "Transaction", label: "Type / Payroll",   className: "cell-payroll",  format: formatTransactionType },
     { key: "Sender",   label: "Sender",             className: "cell-sender" },
     { key: "Amount",   label: "Amount",             className: "cell-amount",   format: formatPeso },
     { key: "Reciever", label: "Receiver",           className: "cell-receiver" }, // "Reciever" is how it's spelled in the database
@@ -870,6 +870,10 @@ function formatPayroll(value) {
 
     return payrollNames[String(value)] ?? value;
 
+}
+
+function formatTransactionType(value, transaction) {
+    return value === "Payroll" ? formatPayroll(transaction.Payroll) : (value || "");
 }
 
 // Dates 26–10 belong to the first cutoff; dates 11–25 belong to the second.
@@ -940,6 +944,20 @@ async function loadTransactions(tableBody, userId) {
     if (error) throw error;
 
     updateRecordCount(data.length);
+    const income = data.reduce(function (total, transaction) {
+        return total + (transaction.Transaction === "Payroll" || transaction.Transaction === "Daily Allowance"
+            ? Number(transaction.Amount) || 0
+            : 0);
+    }, 0);
+    const expenses = data.reduce(function (total, transaction) {
+        return total + (transaction.Transaction === "Expenses" || transaction.Transaction === "Loan"
+            ? Number(transaction.Amount) || 0
+            : 0);
+    }, 0);
+    const totalIncome = document.getElementById("totalIncome");
+    const totalExpenses = document.getElementById("totalExpenses");
+    if (totalIncome) totalIncome.textContent = formatPeso(income);
+    if (totalExpenses) totalExpenses.textContent = formatPeso(expenses);
 
     if (data.length === 0) {
         showTableMessage(tableBody, "No transactions yet. Click \"Add transaction\" to record your first one.");
@@ -956,10 +974,15 @@ async function loadTransactions(tableBody, userId) {
 
             const cell = document.createElement("td");
             const value = transaction[column.key];
+            const displayValue = column.key === "Purpose" && transaction.Transaction === "Expenses"
+                ? (transaction.Category === transaction.CategoryDefinition
+                    ? transaction.Category
+                    : `${transaction.Category} / ${transaction.CategoryDefinition}`)
+                : value;
 
             cell.className = column.className;
             cell.setAttribute("data-label", column.label);
-            cell.textContent = column.format ? column.format(value) : (value ?? "");
+            cell.textContent = column.format ? column.format(value, transaction) : (displayValue ?? "");
 
             row.appendChild(cell);
 
@@ -969,6 +992,20 @@ async function loadTransactions(tableBody, userId) {
 
     });
 
+}
+
+async function loadDashboardBalance(userId) {
+    const totalBalance = document.getElementById("totalBalance");
+    if (!totalBalance) return;
+
+    const { data: accounts, error } = await db.from("BankAccounts")
+        .select("Balance").eq("UserID", userId);
+    if (error) throw error;
+
+    const balance = accounts.reduce(function (sum, account) {
+        return sum + (Number(account.Balance) || 0);
+    }, 0);
+    totalBalance.textContent = formatPeso(balance);
 }
 
 // -----------------------------------------------------
@@ -1171,9 +1208,73 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
     const typeForm = document.getElementById("transactionTypeForm");
     const typeChoice = document.getElementById("transactionTypeChoice");
     const transactionType = document.getElementById("transactionType");
+    const senderSelect = document.getElementById("sender");
+    const receiverSelect = document.getElementById("receiver");
+    const payrollModal = document.getElementById("payrollModal");
+    const payrollForm = document.getElementById("payrollForm");
+    const payrollBank = document.getElementById("payrollBank");
+    const payrollAmount = document.getElementById("payrollAmount");
+    const payrollSaveButton = document.getElementById("savePayroll");
+    const expensesModal = document.getElementById("expensesModal");
+    const expensesForm = document.getElementById("expensesForm");
+    const expenseAmount = document.getElementById("expenseAmount");
+    const expenseDate = document.getElementById("expenseDate");
+    const dailyExpensesToggle = document.getElementById("dailyExpensesToggle");
+    const expenseCategory = document.getElementById("expenseCategory");
+    const expenseCategoryDefinition = document.getElementById("expenseCategoryDefinition");
+    const expenseName = document.getElementById("expenseName");
+    const expensePaymentSourceToggle = document.getElementById("expensePaymentSourceToggle");
+    const expenseBankGroup = document.getElementById("expenseBankGroup");
+    const expenseBank = document.getElementById("expenseBank");
+    const expenseNotes = document.getElementById("expenseNotes");
+    const expenseSaveButton = document.getElementById("saveExpenses");
 
     if (!modal || !form || !openButton || !closeButton || !cancelButton || !saveButton || !dateInput || !todayToggle || !dateHint
-        || !typeModal || !typeForm || !typeChoice || !transactionType || typeof openLoanPayment !== "function") return;
+        || !typeModal || !typeForm || !typeChoice || !transactionType || !senderSelect || !receiverSelect
+        || !payrollModal || !payrollForm || !payrollBank || !payrollAmount || !payrollSaveButton
+        || !expensesModal || !expensesForm || !expenseAmount || !expenseDate || !dailyExpensesToggle
+        || !expenseCategory || !expenseCategoryDefinition || !expenseName || !expensePaymentSourceToggle
+        || !expenseBankGroup || !expenseBank || !expenseNotes || !expenseSaveButton
+        || typeof openLoanPayment !== "function") return;
+
+    let transferAccounts = [];
+    let payrollAccounts = [];
+    let expenseAccounts = [];
+
+    async function getRegisteredAccounts() {
+        const { data: accounts, error } = await db.from("BankAccounts")
+            .select("BankAccountID,Name").eq("UserID", userId).order("Name");
+        if (error) throw error;
+        return accounts || [];
+    }
+
+    function populateBankSelect(select, accounts, placeholder) {
+        select.replaceChildren();
+        const firstOption = document.createElement("option");
+        firstOption.value = "";
+        firstOption.textContent = accounts.length ? placeholder : "Add a bank or e-wallet first";
+        firstOption.disabled = true;
+        firstOption.selected = true;
+        select.appendChild(firstOption);
+
+        accounts.forEach(function (account) {
+            const option = document.createElement("option");
+            option.value = account.BankAccountID;
+            option.textContent = account.Name;
+            select.appendChild(option);
+        });
+        select.disabled = accounts.length === 0;
+    }
+
+    function setBankSelectLoading(select) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "Loading banks...";
+        option.disabled = true;
+        option.selected = true;
+        select.replaceChildren(option);
+        select.disabled = true;
+    }
 
     // "Today" switch: ON = today's date, OFF = pick a date
     function updateDateField() {
@@ -1194,19 +1295,102 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
 
     }
 
-    function openBankTransfer() {
+    async function openBankTransfer() {
         form.reset();
         document.getElementById("transactionModalTitle").textContent = "Bank Transfer";
         transactionType.value = "Bank Transfer";
         transactionType.disabled = true;
+        setBankSelectLoading(senderSelect);
+        setBankSelectLoading(receiverSelect);
         updateDateField();
         modal.hidden = false;
         document.body.classList.add("no-scroll");
-        focusField("sender");
+        try {
+            transferAccounts = await getRegisteredAccounts();
+            populateBankSelect(senderSelect, transferAccounts, "Select a sender bank");
+            populateBankSelect(receiverSelect, transferAccounts, "Select a receiver bank");
+            senderSelect.focus();
+        } catch (error) {
+            logError("LOAD BANK TRANSFER OPTIONS", error);
+            await showMessage("error", "Banks could not be loaded", "Refresh the page and try again.");
+        }
     }
 
     function closeModal() {
         modal.hidden = true;
+        document.body.classList.remove("no-scroll");
+        openButton.focus();
+    }
+
+    async function openPayroll() {
+        payrollForm.reset();
+        setBankSelectLoading(payrollBank);
+        payrollModal.hidden = false;
+        document.body.classList.add("no-scroll");
+        try {
+            payrollAccounts = await getRegisteredAccounts();
+            populateBankSelect(payrollBank, payrollAccounts, "Select a destination bank");
+            if (payrollAccounts.length) payrollAmount.focus();
+            else payrollBank.focus();
+        } catch (error) {
+            logError("LOAD PAYROLL BANK OPTIONS", error);
+            await showMessage("error", "Banks could not be loaded", "Refresh the page and try again.");
+        }
+    }
+
+    function updateDailyExpensesMode() {
+        const enabled = dailyExpensesToggle.checked;
+        document.getElementById("dailyExpensesState").textContent = enabled ? "On" : "Off";
+        expenseCategory.disabled = enabled;
+        expenseCategoryDefinition.disabled = enabled;
+        expenseDate.disabled = enabled;
+
+        if (enabled) {
+            expenseCategory.value = "Daily Expenses";
+            expenseCategoryDefinition.value = "Daily Expenses";
+            expenseDate.value = getTodayDate();
+        } else {
+            expenseCategory.value = "";
+            expenseCategoryDefinition.value = "";
+        }
+    }
+
+    function updateExpensePaymentSource() {
+        const enabled = expensePaymentSourceToggle.checked;
+        document.getElementById("expensePaymentSourceState").textContent = enabled ? "Bank / E-Wallet" : "Cash";
+        expenseBankGroup.hidden = !enabled;
+        expenseBank.required = enabled;
+        expenseBank.disabled = !enabled || expenseAccounts.length === 0;
+        if (!enabled) expenseBank.value = "";
+    }
+
+    async function openExpenses() {
+        expensesForm.reset();
+        expenseDate.value = getTodayDate();
+        setBankSelectLoading(expenseBank);
+        updateDailyExpensesMode();
+        updateExpensePaymentSource();
+        expensesModal.hidden = false;
+        document.body.classList.add("no-scroll");
+        try {
+            expenseAccounts = await getRegisteredAccounts();
+            populateBankSelect(expenseBank, expenseAccounts, "Select a bank or e-wallet");
+            updateExpensePaymentSource();
+            expenseAmount.focus();
+        } catch (error) {
+            logError("LOAD EXPENSE PAYMENT OPTIONS", error);
+            await showMessage("error", "Banks could not be loaded", "Refresh the page and try again.");
+        }
+    }
+
+    function closeExpenses() {
+        expensesModal.hidden = true;
+        document.body.classList.remove("no-scroll");
+        openButton.focus();
+    }
+
+    function closePayroll() {
+        payrollModal.hidden = true;
         document.body.classList.remove("no-scroll");
         openButton.focus();
     }
@@ -1236,6 +1420,12 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
         } else if (typeChoice.value === "Loan") {
             typeModal.hidden = true;
             openLoanPayment();
+        } else if (typeChoice.value === "Payroll") {
+            typeModal.hidden = true;
+            openPayroll();
+        } else if (typeChoice.value === "Expenses") {
+            typeModal.hidden = true;
+            openExpenses();
         } else {
             typeChoice.focus();
         }
@@ -1249,7 +1439,19 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
         if (event.key === "Escape" && !typeModal.hidden && !isMessageOpen()) {
             closeTypeModal();
         }
+        if (event.key === "Escape" && !payrollModal.hidden && !isMessageOpen()) {
+            closePayroll();
+        }
+        if (event.key === "Escape" && !expensesModal.hidden && !isMessageOpen()) {
+            closeExpenses();
+        }
     });
+    document.getElementById("closePayrollModal").addEventListener("click", closePayroll);
+    document.getElementById("cancelPayroll").addEventListener("click", closePayroll);
+    document.getElementById("closeExpensesModal").addEventListener("click", closeExpenses);
+    document.getElementById("cancelExpenses").addEventListener("click", closeExpenses);
+    dailyExpensesToggle.addEventListener("change", updateDailyExpensesMode);
+    expensePaymentSourceToggle.addEventListener("change", updateExpensePaymentSource);
 
     // Save the transaction
     form.addEventListener("submit", async function (event) {
@@ -1260,8 +1462,8 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
         const transaction = {
             date: dateInput.value,
             payroll: getPayrollForDate(dateInput.value),
-            sender: getValue("sender"),
-            receiver: getValue("receiver"),
+            sender: transferAccounts.find(account => account.BankAccountID === senderSelect.value)?.Name || "",
+            receiver: transferAccounts.find(account => account.BankAccountID === receiverSelect.value)?.Name || "",
             amount: getValue("amount"),
             type: getValue("transactionType"),
             purpose: getValue("purpose")
@@ -1282,7 +1484,7 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
             // STEP 3: Make sure the user is still logged in
             const { data: userData, error: userError } = await db.auth.getUser();
 
-            if (userError || !userData.user) {
+            if (userError || !userData.user || userData.user.id !== userId) {
 
                 await showMessage(
                     "warning",
@@ -1315,8 +1517,8 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
             setButtonLoading(saveButton, false);
             closeModal();
 
-            loadTransactions(tableBody, userId).catch(function (loadError) {
-                logError("RELOAD TRANSACTIONS", loadError);
+            Promise.all([loadTransactions(tableBody, userId), loadDashboardBalance(userId)]).catch(function (loadError) {
+                logError("REFRESH DASHBOARD", loadError);
             });
 
             await showMessage("success", "Transaction saved", "Your transaction was added to your records.");
@@ -1330,6 +1532,168 @@ function setupTransactionModal(tableBody, userId, openLoanPayment) {
 
         }
 
+    });
+
+    payrollForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        const account = payrollAccounts.find(item => item.BankAccountID === payrollBank.value);
+        const amount = Number(payrollAmount.value);
+        if (!account) {
+            await showFormProblem({
+                fieldId: "payrollBank",
+                title: "Bank required",
+                message: "Select a registered bank or e-wallet for this payroll deposit."
+            }, "warning");
+            return;
+        }
+        const amountCents = Math.round(amount * 100);
+        if (!Number.isFinite(amount) || amountCents <= 0 || Math.abs(amount * 100 - amountCents) > 0.000001) {
+            await showFormProblem({
+                fieldId: "payrollAmount",
+                title: "Invalid amount",
+                message: "Enter an amount greater than zero with no more than two decimal places."
+            }, "warning");
+            return;
+        }
+
+        setButtonLoading(payrollSaveButton, true, "Saving...");
+        try {
+            const { data: userData, error: userError } = await db.auth.getUser();
+            if (userError || !userData.user || userData.user.id !== userId) {
+                await showMessage("warning", "Session expired", "Your login session has ended. Log in again to continue.");
+                window.location.replace("index.html");
+                return;
+            }
+
+            const { error } = await db.rpc("record_payroll_transaction", {
+                p_bank_account_id: account.BankAccountID,
+                p_amount: amount,
+                p_date: getTodayDate()
+            });
+            if (error) throw error;
+
+            setButtonLoading(payrollSaveButton, false);
+            closePayroll();
+            Promise.all([loadTransactions(tableBody, userId), loadDashboardBalance(userId)]).catch(function (loadError) {
+                logError("REFRESH DASHBOARD AFTER PAYROLL", loadError);
+            });
+            await showMessage("success", "Payroll saved", "Your payroll deposit and account balance have been updated.");
+        } catch (error) {
+            logError("SAVE PAYROLL", error);
+            setButtonLoading(payrollSaveButton, false);
+            await showFormProblem(getSaveProblem(error));
+        }
+    });
+
+    expensesForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+
+        const category = dailyExpensesToggle.checked ? "Daily Expenses" : expenseCategory.value.trim();
+        const categoryDefinition = dailyExpensesToggle.checked
+            ? "Daily Expenses"
+            : expenseCategoryDefinition.value.trim();
+        const expenseDate = dailyExpensesToggle.checked ? getTodayDate() : document.getElementById("expenseDate").value;
+        const expenseTitle = expenseName.value.trim();
+        const paymentSource = expensePaymentSourceToggle.checked ? "Bank / E-Wallet" : "Cash";
+        const bankAccount = expensePaymentSourceToggle.checked
+            ? expenseAccounts.find(account => account.BankAccountID === expenseBank.value)
+            : null;
+        const amount = Number(expenseAmount.value);
+        const amountCents = Math.round(amount * 100);
+        const dateParts = expenseDate.split("-").map(Number);
+        const parsedDate = dateParts.length === 3 && dateParts.every(Number.isInteger)
+            ? new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2]))
+            : null;
+        const dateIsValid = parsedDate && Number.isFinite(parsedDate.getTime())
+            && parsedDate.toISOString().slice(0, 10) === expenseDate;
+
+        if (!Number.isFinite(amount) || amountCents <= 0 || Math.abs(amount * 100 - amountCents) > 0.000001) {
+            await showFormProblem({
+                fieldId: "expenseAmount",
+                title: "Invalid amount",
+                message: "Enter an amount greater than zero with no more than two decimal places."
+            }, "warning");
+            return;
+        }
+        if (!category) {
+            await showFormProblem({
+                fieldId: "expenseCategory",
+                title: "Category required",
+                message: "Enter a category for this expense."
+            }, "warning");
+            return;
+        }
+        if (!categoryDefinition) {
+            await showFormProblem({
+                fieldId: "expenseCategoryDefinition",
+                title: "Category definition required",
+                message: "Enter a definition for this expense category."
+            }, "warning");
+            return;
+        }
+        if (!expenseTitle) {
+            await showFormProblem({
+                fieldId: "expenseName",
+                title: "Expense name required",
+                message: "Describe what this expense was for."
+            }, "warning");
+            return;
+        }
+        if (!dateIsValid) {
+            await showFormProblem({
+                fieldId: "expenseDate",
+                title: "Invalid date",
+                message: "Select a valid expense date."
+            }, "warning");
+            return;
+        }
+        if (expensePaymentSourceToggle.checked && !bankAccount) {
+            await showFormProblem({
+                fieldId: "expenseBank",
+                title: "Bank required",
+                message: "Select a registered bank or e-wallet for this expense."
+            }, "warning");
+            return;
+        }
+
+        setButtonLoading(expenseSaveButton, true, "Saving...");
+        try {
+            const { data: userData, error: userError } = await db.auth.getUser();
+            if (userError || !userData.user || userData.user.id !== userId) {
+                await showMessage("warning", "Session expired", "Your login session has ended. Log in again to continue.");
+                window.location.replace("index.html");
+                return;
+            }
+
+            const { error } = await db.rpc("record_expense_transaction", {
+                p_amount: amountCents / 100,
+                p_date: expenseDate,
+                p_category: category,
+                p_category_definition: categoryDefinition,
+                p_expense_name: expenseTitle,
+                p_payment_source: paymentSource,
+                p_bank_account_id: bankAccount ? bankAccount.BankAccountID : null,
+                p_notes: expenseNotes.value.trim() || null
+            });
+            if (error) throw error;
+
+            setButtonLoading(expenseSaveButton, false);
+            closeExpenses();
+            let refreshed = true;
+            try {
+                await Promise.all([loadTransactions(tableBody, userId), loadDashboardBalance(userId)]);
+            } catch (refreshError) {
+                refreshed = false;
+                logError("REFRESH DASHBOARD AFTER EXPENSE", refreshError);
+            }
+            await showMessage("success", "Expense saved", refreshed
+                ? "Your expense and payment source have been recorded."
+                : "Your expense was saved, but the dashboard could not refresh. Refresh the page to reload it.");
+        } catch (error) {
+            logError("SAVE EXPENSE", error);
+            setButtonLoading(expenseSaveButton, false);
+            await showFormProblem(getSaveProblem(error));
+        }
     });
 
 }
@@ -1709,11 +2073,12 @@ async function setupDashboard() {
 
         showUserInfo(user);
         const loanPayment = setupLoanPaymentModal(user.id, function () {
-            return loadTransactions(tableBody, user.id);
+            return Promise.all([loadTransactions(tableBody, user.id), loadDashboardBalance(user.id)]);
         });
         setupTransactionModal(tableBody, user.id, loanPayment.open);
 
         await loadTransactions(tableBody, user.id);
+        await loadDashboardBalance(user.id);
 
     } catch (error) {
 
