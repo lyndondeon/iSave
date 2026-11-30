@@ -212,7 +212,7 @@
                         <thead>
                             <tr>
                                 <th scope="col" class="cell-date">Date</th>
-                                <th scope="col" class="cell-payroll">Payroll</th>
+                                <th scope="col" class="cell-payroll">Type / Payroll</th>
                                 <th scope="col" class="cell-sender">Sender</th>
                                 <th scope="col" class="cell-amount">Amount</th>
                                 <th scope="col" class="cell-receiver">Receiver</th>
@@ -310,13 +310,17 @@
                 <!-- SENDER -->
                 <div class="form-group">
                     <label for="sender">Sender</label>
-                    <input type="text" id="sender" class="input" placeholder="Who sent the money?">
+                    <select id="sender" class="input" required>
+                        <option value="" selected disabled>Loading banks...</option>
+                    </select>
                 </div>
 
                 <!-- RECEIVER -->
                 <div class="form-group">
                     <label for="receiver">Receiver</label>
-                    <input type="text" id="receiver" class="input" placeholder="Who received the money?">
+                    <select id="receiver" class="input" required>
+                        <option value="" selected disabled>Loading banks...</option>
+                    </select>
                 </div>
 
                 <!-- AMOUNT -->
@@ -344,6 +348,7 @@
                         <option value="" disabled selected>Select type</option>
                         <option value="Bank Transfer">Bank transfer</option>
                         <option value="Daily Allowance">Daily allowance</option>
+                        <option value="Payroll">Payroll</option>
                         <option value="Loan">Loan</option>
                         <option value="Expenses">Expenses</option>
                         <option value="Savings">Savings</option>
@@ -395,11 +400,107 @@
                     <select id="transactionTypeChoice" class="input" required>
                         <option value="" selected disabled>Select transaction type</option>
                         <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="Expenses">Expenses</option>
                         <option value="Loan">Loan</option>
+                        <option value="Payroll">Payroll</option>
                     </select>
                 </div>
             </div>
             <div class="modal-actions"><button type="button" class="button button-secondary" id="cancelTransactionType">Cancel</button><button type="submit" class="button button-primary">Continue</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="expensesModal" hidden>
+    <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="expensesTitle">
+        <div class="modal-header">
+            <div><h2 id="expensesTitle">Expenses</h2><p>Record an expense and how it was paid.</p></div>
+            <button type="button" class="modal-close" id="closeExpensesModal" aria-label="Close">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <form id="expensesForm" class="transaction-form" novalidate>
+            <div class="form-body expense-form-body">
+                <div class="expense-toggle-row full-width">
+                    <label class="toggle">
+                        <input type="checkbox" id="dailyExpensesToggle">
+                        <span class="toggle-track" aria-hidden="true"></span>
+                        Daily Expenses
+                    </label>
+                    <span class="field-hint" id="dailyExpensesState" aria-live="polite">Off</span>
+                </div>
+                <div class="form-group">
+                    <label for="expenseAmount">Amount</label>
+                    <div class="amount-field"><span aria-hidden="true">₱</span><input id="expenseAmount" class="input" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required></div>
+                </div>
+                <div class="form-group">
+                    <label for="expenseDate">Date</label>
+                    <input id="expenseDate" class="input" type="date" required>
+                </div>
+                <div class="form-group">
+                    <label for="expenseCategory">Category</label>
+                    <input id="expenseCategory" class="input" type="text" maxlength="100" placeholder="e.g. Food, Transport" required>
+                </div>
+                <div class="form-group">
+                    <label for="expenseCategoryDefinition">Category Definition</label>
+                    <input id="expenseCategoryDefinition" class="input" type="text" maxlength="120" placeholder="Describe this category" required>
+                </div>
+                <div class="form-group full-width">
+                    <label for="expenseName">Expense Name</label>
+                    <input id="expenseName" class="input" type="text" maxlength="120" placeholder="e.g. Groceries, Internet bill" required>
+                </div>
+                <div class="expense-toggle-row full-width">
+                    <label class="toggle">
+                        <input type="checkbox" id="expensePaymentSourceToggle">
+                        <span class="toggle-track" aria-hidden="true"></span>
+                        Payment Source
+                    </label>
+                    <span class="field-hint" id="expensePaymentSourceState" aria-live="polite">Cash</span>
+                </div>
+                <div class="form-group full-width" id="expenseBankGroup" hidden>
+                    <label for="expenseBank">Select Bank / E-Wallet</label>
+                    <select id="expenseBank" class="input" disabled>
+                        <option value="" selected disabled>Turn on Payment Source to select an account</option>
+                    </select>
+                </div>
+                <div class="form-group full-width">
+                    <label for="expenseNotes">Notes <span class="field-hint">(optional)</span></label>
+                    <textarea id="expenseNotes" class="input" rows="3" maxlength="2000" placeholder="Additional information about this expense"></textarea>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="button button-secondary" id="cancelExpenses">Cancel</button>
+                <button type="submit" class="button button-primary" id="saveExpenses">Save expense</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal-overlay" id="payrollModal" hidden>
+    <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="payrollTitle">
+        <div class="modal-header">
+            <div><h2 id="payrollTitle">Payroll</h2><p>Record a payroll deposit to one of your accounts.</p></div>
+            <button type="button" class="modal-close" id="closePayrollModal" aria-label="Close">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <form id="payrollForm" class="transaction-form" novalidate>
+            <div class="form-body type-form-body">
+                <div class="form-group full-width">
+                    <label for="payrollAmount">Amount</label>
+                    <div class="amount-field"><span aria-hidden="true">₱</span><input id="payrollAmount" class="input" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required></div>
+                </div>
+                <div class="form-group full-width">
+                    <label for="payrollBank">Bank / E-Wallet</label>
+                    <select id="payrollBank" class="input" required>
+                        <option value="" selected disabled>Loading banks...</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="button button-secondary" id="cancelPayroll">Cancel</button>
+                <button type="submit" class="button button-primary" id="savePayroll">Save payroll</button>
+            </div>
         </form>
     </div>
 </div>
