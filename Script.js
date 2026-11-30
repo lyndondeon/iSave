@@ -2250,6 +2250,72 @@ async function setupLoansPage() {
 }
 
 
+async function setupTransactionsPage() {
+    const body = document.getElementById("transactionPageBody");
+    if (!body) return;
+    setupSidebar(); setupLogout();
+    try {
+        const { data: sessionData, error: sessionError } = await db.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!sessionData.session) { window.location.replace("index.html"); return; }
+        showUserInfo(sessionData.session.user);
+        const [result, accountsResult] = await Promise.all([
+            db.from("Transactions").select("*").eq("UserID", sessionData.session.user.id).order("Date", { ascending: false }),
+            db.from("BankAccounts").select("BankAccountID,Name").eq("UserID", sessionData.session.user.id)
+        ]);
+        if (result.error) throw result.error;
+        const accounts = new Map((accountsResult.data || []).map(account => [account.BankAccountID, account.Name]));
+        const records = (result.data || []).map(item => ({ ...item, category: item.Transaction || "Uncategorized", type: /expense|loan payment/i.test(item.Transaction || "") ? "expense" : "income" }));
+        const search = document.getElementById("transactionSearch"), type = document.getElementById("transactionTypeFilter"), dateMode = document.getElementById("transactionDateFilter"), category = document.getElementById("transactionCategoryFilter"), source = document.getElementById("transactionSourceFilter"), account = document.getElementById("transactionAccountFilter"), from = document.getElementById("transactionDateFrom"), to = document.getElementById("transactionDateTo"), size = document.getElementById("transactionPageSize");
+        [...new Set(records.map(item => item.category))].sort().forEach(value => category.add(new Option(value, value)));
+        [...new Set(records.map(item => item.BankAccountID).filter(Boolean))].forEach(id => { if (accounts.has(id)) account.add(new Option(accounts.get(id), id)); });
+        let page = 1;
+        const filtered = () => records.filter(item => {
+            const d = String(item.Date || "").slice(0, 10), today = getTodayDate(), q = search.value.trim().toLowerCase();
+            const text = [item.Purpose, item.Sender, item.Reciever, item.Transaction, item.category, accounts.get(item.BankAccountID)].join(" ").toLowerCase();
+            if (q && !text.includes(q) || type.value !== "all" && item.type !== type.value || category.value !== "all" && item.category !== category.value) return false;
+            if (source.value === "cash" && item.BankAccountID || source.value === "bank" && !item.BankAccountID || account.value !== "all" && item.BankAccountID !== account.value) return false;
+            if (dateMode.value === "today" && d !== today || dateMode.value === "month" && d.slice(0, 7) !== today.slice(0, 7) || dateMode.value === "year" && d.slice(0, 4) !== today.slice(0, 4)) return false;
+            if (dateMode.value === "week") { const week = new Date(); week.setDate(week.getDate() - ((week.getDay() + 6) % 7)); if (!d || new Date(`${d}T00:00:00`) < week || d > today) return false; }
+            if (dateMode.value === "custom" && (from.value && d < from.value || to.value && d > to.value)) return false;
+            return true;
+        });
+        const render = () => {
+            const rows = filtered(), income = rows.filter(x => x.type === "income").reduce((s, x) => s + Number(x.Amount || 0), 0), expenses = rows.filter(x => x.type === "expense").reduce((s, x) => s + Number(x.Amount || 0), 0), pages = Math.max(1, Math.ceil(rows.length / Number(size.value)));
+            page = Math.min(page, pages);
+            document.getElementById("pageTotalCount").textContent = rows.length; document.getElementById("pageIncome").textContent = formatPeso(income); document.getElementById("pageExpenses").textContent = formatPeso(expenses); document.getElementById("pageNet").textContent = formatPeso(income - expenses);
+            document.getElementById("transactionResultSummary").textContent = `${rows.length} transactions`;
+            body.replaceChildren();
+            const slice = rows.slice((page - 1) * Number(size.value), page * Number(size.value));
+            if (!slice.length) { const tr = body.insertRow(), td = tr.insertCell(); td.colSpan = 7; td.className = "empty-state"; td.textContent = rows.length ? "No transactions match these filters." : "No transactions have been recorded yet."; }
+            slice.forEach(item => {
+                const tr = body.insertRow(), vals = [formatDate(item.Date), item.Purpose || item.Transaction || "Transaction", item.category, item.type === "income" ? "Income" : "Expenses", item.BankAccountID ? accounts.get(item.BankAccountID) || "Bank / E-Wallet" : "Cash", `${item.type === "income" ? "+" : "−"}${formatPeso(item.Amount)}`];
+                vals.forEach((value, i) => { const td = tr.insertCell(); td.textContent = value; td.dataset.label = ["Date", "Transaction", "Category", "Type", "Payment source", "Amount"][i]; if (i === 5) td.className = `cell-amount ${item.type === "income" ? "transaction-income" : "transaction-expense"}`; });
+                const td = tr.insertCell(); td.dataset.label = "Action"; const button = document.createElement("button"); button.type = "button"; button.className = "transaction-view-button"; button.textContent = "View details"; button.addEventListener("click", () => {
+                    const target = document.getElementById("transactionDetailsBody"); target.replaceChildren();
+                    Object.entries({ Date: formatDate(item.Date), Transaction: item.Transaction, Purpose: item.Purpose, Type: item.type === "income" ? "Income" : "Expenses", Amount: formatPeso(item.Amount), Category: item.category, Sender: item.Sender, Receiver: item.Reciever, "Payment source": item.BankAccountID ? accounts.get(item.BankAccountID) || "Bank / E-Wallet" : "Cash" }).forEach(([label, value]) => { if (!value) return; const row = document.createElement("div"); row.className = "transaction-detail-row"; const strong = document.createElement("strong"), span = document.createElement("span"); strong.textContent = label; span.textContent = value; row.append(strong, span); target.appendChild(row); });
+                    document.getElementById("transactionDetailsModal").hidden = false; document.body.classList.add("no-scroll");
+                }); td.appendChild(button);
+            });
+            const start = rows.length ? (page - 1) * Number(size.value) + 1 : 0;
+            document.getElementById("transactionPageStatus").textContent = `${start}–${Math.min(page * Number(size.value), rows.length)} of ${rows.length}`; document.getElementById("transactionPageNumbers").textContent = `Page ${page} of ${pages}`;
+            document.getElementById("transactionPrevPage").disabled = page <= 1; document.getElementById("transactionNextPage").disabled = page >= pages;
+        };
+        const change = () => { page = 1; render(); };
+        [search, type, dateMode, category, source, account, from, to, size].forEach(el => el.addEventListener(el === search ? "input" : "change", change));
+        dateMode.addEventListener("change", () => { document.getElementById("customDateFields").hidden = dateMode.value !== "custom"; });
+        source.addEventListener("change", () => { document.querySelector(".account-filter").hidden = source.value !== "bank"; });
+        document.getElementById("resetTransactionFilters").addEventListener("click", () => { search.value = ""; [type, dateMode, category, source, account].forEach(el => el.value = "all"); size.value = "10"; from.value = ""; to.value = ""; document.getElementById("customDateFields").hidden = true; document.querySelector(".account-filter").hidden = true; change(); });
+        document.getElementById("transactionPrevPage").addEventListener("click", () => { page--; render(); }); document.getElementById("transactionNextPage").addEventListener("click", () => { page++; render(); });
+        ["closeTransactionDetails", "dismissTransactionDetails"].forEach(id => document.getElementById(id).addEventListener("click", () => { document.getElementById("transactionDetailsModal").hidden = true; document.body.classList.remove("no-scroll"); }));
+        document.getElementById("addTransactionBtn").addEventListener("click", () => showMessage("info", "Transaction forms unavailable", "This project currently has no Income or Expenses entry forms. Existing transaction entry supports bank transfers and loan payments from the Dashboard."));
+        document.getElementById("exportTransactions").addEventListener("click", () => { const quote = x => `"${String(x ?? "").replace(/"/g, '""')}"`, rows = filtered(), csv = [["Date", "Transaction", "Category", "Type", "Payment source", "Amount", "Sender", "Receiver", "Purpose"], ...rows.map(x => [x.Date, x.Transaction, x.category, x.type, x.BankAccountID ? accounts.get(x.BankAccountID) : "Cash", x.Amount, x.Sender, x.Reciever, x.Purpose])].map(row => row.map(quote).join(",")).join("\r\n"), link = document.createElement("a"); link.href = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" })); link.download = "isave-transactions.csv"; link.click(); URL.revokeObjectURL(link.href); });
+        render();
+    } catch (error) {
+        logError("TRANSACTIONS PAGE", error); body.replaceChildren(); const row = body.insertRow(), cell = row.insertCell(); cell.colSpan = 7; cell.className = "empty-state"; cell.textContent = "Unable to load transactions. Refresh the page to try again.";
+    }
+}
+
 // =====================================================
 // 7. START THE APP
 // =====================================================
@@ -2263,5 +2329,6 @@ document.addEventListener("DOMContentLoaded", function () {
     setupDashboard();
     setupBanksPage();
     setupLoansPage();
+    setupTransactionsPage();
 
 });

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transactions | iSave</title>
+    <link rel="stylesheet" href="Style.css">
+</head>
+<body>
+<div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Main menu">
+        <div class="sidebar-header"><div class="brand"><div class="brand-logo" aria-hidden="true">i</div><span class="brand-name">iSave</span></div><button type="button" id="closeSidebar" class="close-sidebar" aria-label="Close menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+        <nav class="sidebar-nav">
+            <a href="dashboard.html" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>Dashboard</a>
+            <a href="transactions.html" class="nav-link active" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Transactions</a>
+            <a href="loans.html" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15v2M12 10v7M17 6v11"/></svg>Loans</a>
+            <a href="banks.html" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 10V7l7-4 7 4v3M5 10v9m4-9v9m6-9v9m4-9v9M3 21h18"/></svg>Banks</a>
+            <a href="#" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Settings</a>
+        </nav>
+        <div class="sidebar-footer"><button type="button" id="logoutButton" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>Log out</button><p class="sidebar-quote">"Small steps today, big savings tomorrow."</p></div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+    <div class="main-area">
+        <header class="topbar"><button type="button" id="openSidebar" class="hamburger" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><div class="page-title"><h1>Transactions</h1><p>Personal finance manager</p></div><div class="topbar-right"><span class="system-label">Personal database</span><div class="user-avatar" id="userAvatar" aria-hidden="true">U</div></div></header>
+        <main class="main-content transaction-page">
+            <section class="transaction-summary-grid" aria-label="Transaction summary">
+                <article class="summary-card"><div class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg></div><div><p class="summary-label">Total transactions</p><p class="summary-value" id="pageTotalCount">—</p><p class="summary-hint">Matching records</p></div></article>
+                <article class="summary-card"><div class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></div><div><p class="summary-label">Total income</p><p class="summary-value" id="pageIncome">—</p><p class="summary-hint">Income records</p></div></article>
+                <article class="summary-card"><div class="summary-icon is-expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14m7-7-7 7-7-7"/></svg></div><div><p class="summary-label">Total expenses</p><p class="summary-value" id="pageExpenses">—</p><p class="summary-hint">Expense records</p></div></article>
+                <article class="summary-card"><div class="summary-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16M12 4v16"/></svg></div><div><p class="summary-label">Net cash flow</p><p class="summary-value" id="pageNet">—</p><p class="summary-hint">Income minus expenses</p></div></article>
+            </section>
+            <section class="transaction-filter-panel" aria-labelledby="transactionFiltersTitle">
+                <div class="transaction-filter-heading"><div><h2 id="transactionFiltersTitle">Filter transactions</h2><p>Search and narrow your transaction history.</p></div><button type="button" id="resetTransactionFilters" class="button button-secondary">Reset filters</button></div>
+                <div class="transaction-filter-grid">
+                    <label class="transaction-filter search-filter">Search<input id="transactionSearch" class="input" type="search" placeholder="Name, purpose, sender, receiver..."></label>
+                    <label class="transaction-filter">Type<select id="transactionTypeFilter" class="input"><option value="all">All transactions</option><option value="income">Income</option><option value="expense">Expenses</option></select></label>
+                    <label class="transaction-filter">Date<select id="transactionDateFilter" class="input"><option value="all">All dates</option><option value="today">Today</option><option value="week">This week</option><option value="month">This month</option><option value="year">This year</option><option value="custom">Custom date range</option></select></label>
+                    <label class="transaction-filter">Category<select id="transactionCategoryFilter" class="input"><option value="all">All categories</option></select></label>
+                    <label class="transaction-filter">Payment source<select id="transactionSourceFilter" class="input"><option value="all">All sources</option><option value="cash">Cash</option><option value="bank">Bank / E-Wallet</option></select></label>
+                    <label class="transaction-filter account-filter" hidden>Account<select id="transactionAccountFilter" class="input"><option value="all">All accounts</option></select></label>
+                    <div class="custom-date-fields" id="customDateFields" hidden><label class="transaction-filter">From<input id="transactionDateFrom" class="input" type="date"></label><label class="transaction-filter">To<input id="transactionDateTo" class="input" type="date"></label></div>
+                </div>
+            </section>
+            <section class="transactions transaction-history" aria-labelledby="allTransactionsTitle">
+                <div class="transactions-header"><div><h3 id="allTransactionsTitle">All transactions</h3><p id="transactionResultSummary">Loading your records...</p></div><div class="transaction-header-actions"><button type="button" id="exportTransactions" class="button button-secondary">Export CSV</button><button type="button" id="addTransactionBtn" class="button button-primary">Add transaction</button></div></div>
+                <div class="table-wrapper"><table class="data-table transaction-table"><thead><tr><th>Date</th><th>Transaction</th><th>Category</th><th>Type</th><th>Payment source</th><th class="cell-amount">Amount</th><th>Action</th></tr></thead><tbody id="transactionPageBody"><tr><td colspan="7" class="empty-state">Loading transactions...</td></tr></tbody></table></div>
+                <div class="transaction-pagination"><label>Rows per page <select id="transactionPageSize" class="input"><option>10</option><option>25</option><option>50</option></select></label><span id="transactionPageStatus">—</span><div><button type="button" id="transactionPrevPage" class="button button-secondary">Previous</button><span id="transactionPageNumbers"></span><button type="button" id="transactionNextPage" class="button button-secondary">Next</button></div></div>
+            </section>
+        </main>
+        <footer class="footer"><span>iSave Database Management System</span><span>Simple. Organized. Secure.</span></footer>
+    </div>
+</div>
+<div class="modal-overlay" id="transactionDetailsModal" hidden><div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="transactionDetailsTitle"><div class="modal-header"><div><h2 id="transactionDetailsTitle">Transaction details</h2><p>Complete information for this record.</p></div><button type="button" class="modal-close" id="closeTransactionDetails" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><div id="transactionDetailsBody" class="transaction-details-body"></div><div class="modal-actions"><button type="button" class="button button-secondary" id="dismissTransactionDetails">Close</button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="Script.js"></script>
+</body>
+</html>
