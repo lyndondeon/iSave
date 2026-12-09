@@ -648,16 +648,11 @@ select.input option:disabled { color: #a5b0a7; }
 .account-filter[hidden], .custom-date-fields[hidden] { display: none; }
 .transaction-header-actions { display: flex; gap: 10px; }
 .transaction-table { min-width: 850px; }
-.transaction-table th:nth-child(6) { text-align: right; }
+.transaction-table th:nth-child(5) { text-align: right; }
 .transaction-income { color: var(--success); }
 .transaction-expense { color: var(--danger); }
 .transaction-expenses { color: var(--danger); }
 .transaction-transfer { color: var(--text-secondary); }
-.transaction-type-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.transaction-type-income { background: #e8f5eb; color: var(--success); }
-.transaction-type-expenses { background: #fdecec; color: var(--danger); }
-.transaction-type-transfer { border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); }
-.transaction-table .cell-type { white-space: nowrap; }
 .transaction-table .cell-amount { white-space: nowrap; }
 .transaction-view-button { border: 0; padding: 4px 0; background: transparent; color: var(--primary-dark); font-size: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .transaction-pagination { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 24px; border-top: 1px solid var(--border); color: var(--text-secondary); font-size: 12px; }

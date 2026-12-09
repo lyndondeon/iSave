@@ -820,12 +820,15 @@ function setupLogin() {
 
 const TRANSACTION_COLUMNS = [
     { key: "Date", label: "Date", className: "cell-date", format: formatDate },
-    { key: "Transaction", label: "Transaction", className: "cell-transaction" },
+    { key: "Transaction", label: "Transaction Name", className: "cell-transaction" },
     { key: "Category", label: "Category", className: "cell-category" },
-    { key: "Type", label: "Type", className: "cell-type" },
-    { key: "PaymentSource", label: "Payment source", className: "cell-source" },
-    { key: "Amount", label: "Amount", className: "cell-amount" }
+    { key: "PaymentSource", label: "Payment", className: "cell-source" },
+    { key: "Amount", label: "Amount", className: "cell-amount" },
+    { key: "Action", label: "Action", className: "cell-action" }
 ];
+
+const DASHBOARD_TRANSACTION_LIMIT = 5;
+const TRANSACTION_FETCH_PAGE_SIZE = 500;
 
 // -----------------------------------------------------
 // 6B. Formatting helpers
@@ -870,43 +873,115 @@ function getTransactionType(transaction) {
     return "income";
 }
 
+function isLoanTransaction(transaction) {
+    const name = String(transaction.Transaction || "");
+    const purpose = String(transaction.Purpose || "");
+    const category = String(transaction.Category || "").toLowerCase();
+    return Boolean(transaction.LoanID)
+        || /^(add loan|pay loan):/i.test(name)
+        || /^loan payment:/i.test(purpose)
+        || category === "add loan"
+        || category === "pay loan"
+        || name.toLowerCase() === "loan";
+}
+
 function getTransactionTitle(transaction) {
     const name = String(transaction.Transaction || "");
-    if (transaction.Type) return name;
-    if (name === "Expenses") return transaction.ExpenseName || transaction.Purpose || name;
-    if (name === "Loan" && /^loan payment:\s*/i.test(transaction.Purpose || "")) {
-        return String(transaction.Purpose).replace(/^loan payment:\s*/i, "Pay Loan: ");
+    const type = getTransactionType(transaction);
+    if (type === "transfer") {
+        const sender = String(transaction.Sender || "");
+        const receiver = String(transaction.Reciever || "");
+        if (sender || receiver) return `${sender} → ${receiver}`;
     }
+    if (isLoanTransaction(transaction)) {
+        const expenseName = String(transaction.ExpenseName || "").trim();
+        const transactionLoanName = name.match(/^(?:add loan|pay loan):\s*(.+)$/i);
+        const purposeLoanName = String(transaction.Purpose || "").match(/^loan payment:\s*(.+)$/i);
+        const transactionName = name.toLowerCase() === "loan" || name.toLowerCase() === "expenses" ? "" : name;
+        const loanName = expenseName || (transactionLoanName && transactionLoanName[1].trim())
+            || (purposeLoanName && purposeLoanName[1].trim()) || transactionName;
+        return loanName || "Loan";
+    }
+    if (type === "expenses") return transaction.Category || transaction.ExpenseName || name;
+    if (transaction.Type) return name;
     return name || transaction.Purpose || "Transaction";
 }
 
 function getTransactionCategory(transaction) {
-    if (transaction.Category) return transaction.Category;
     const type = getTransactionType(transaction);
+    if (isLoanTransaction(transaction)) return "Loan";
     if (type === "transfer") return "Bank Transfer";
-    if (type === "expenses") return /^loan payment:/i.test(transaction.Purpose || "") ? "Pay Loan" : "Expenses";
+    if (type === "expenses") return "Daily Expenses";
+    if (transaction.Category) return transaction.Category;
     return transaction.Transaction === "Daily Allowance" ? "Daily Allowance" : "Payroll";
 }
 
 function getTransactionPaymentSource(transaction, accounts) {
+    if (isLoanTransaction(transaction)) return transaction.Reciever || "—";
+    if (getTransactionType(transaction) === "transfer") return transaction.Sender || "—";
     if (transaction.BankAccountID && accounts.has(transaction.BankAccountID)) {
         return accounts.get(transaction.BankAccountID);
     }
-    return transaction.PaymentSource || transaction.Sender || "Cash";
+    return transaction.PaymentSource || "Cash";
 }
 
 function formatTransactionAmount(transaction) {
-    const indicator = getTransactionType(transaction) === "income"
-        ? "+"
-        : getTransactionType(transaction) === "expenses" ? "-" : "=";
+    const type = getTransactionType(transaction);
+    const indicator = type === "income" ? "+" : type === "expenses" ? "-" : "";
     return `${indicator}${formatPeso(Math.abs(Number(transaction.Amount) || 0))}`;
 }
 
-function createTransactionTypeBadge(type) {
-    const badge = document.createElement("span");
-    badge.className = `transaction-type-badge transaction-type-${type}`;
-    badge.textContent = type === "income" ? "Income" : type === "expenses" ? "Expenses" : "Transfer";
-    return badge;
+function showTransactionDetails(transaction, accounts) {
+    const modal = document.getElementById("transactionDetailsModal");
+    const target = document.getElementById("transactionDetailsBody");
+    if (!modal || !target) return;
+
+    target.replaceChildren();
+    const details = {
+        Date: formatDate(transaction.Date),
+        "Transaction Name": getTransactionTitle(transaction),
+        Category: getTransactionCategory(transaction),
+        Type: getTransactionType(transaction) === "income" ? "Income"
+            : getTransactionType(transaction) === "expenses" ? "Expenses" : "Transfer",
+        Payment: getTransactionPaymentSource(transaction, accounts),
+        Amount: formatTransactionAmount(transaction),
+        Sender: transaction.Sender,
+        Receiver: transaction.Reciever,
+        Purpose: transaction.Purpose,
+        Notes: transaction.Notes
+    };
+    Object.entries(details).forEach(([label, value]) => {
+        if (!value) return;
+        const detailRow = document.createElement("div");
+        detailRow.className = "transaction-detail-row";
+        const heading = document.createElement("strong");
+        const content = document.createElement("span");
+        heading.textContent = label;
+        content.textContent = String(value);
+        detailRow.append(heading, content);
+        target.appendChild(detailRow);
+    });
+    modal.hidden = false;
+    document.body.classList.add("no-scroll");
+}
+
+function createTransactionActionButton(transaction, accounts) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "transaction-view-button";
+    button.textContent = "View details";
+    button.addEventListener("click", () => showTransactionDetails(transaction, accounts));
+    return button;
+}
+
+function setupTransactionDetailsModal() {
+    ["closeTransactionDetails", "dismissTransactionDetails"].forEach(id => {
+        const button = document.getElementById(id);
+        if (button) button.addEventListener("click", () => {
+            document.getElementById("transactionDetailsModal").hidden = true;
+            document.body.classList.remove("no-scroll");
+        });
+    });
 }
 
 // Today's date as "YYYY-MM-DD" in local time
@@ -950,6 +1025,43 @@ function showTableMessage(tableBody, text) {
 
 }
 
+function renderTransactionRows(tableBody, transactions, accounts, emptyMessage) {
+    tableBody.replaceChildren();
+
+    if (transactions.length === 0) {
+        const row = tableBody.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = TRANSACTION_COLUMNS.length;
+        cell.className = "empty-state";
+        cell.textContent = emptyMessage;
+        return;
+    }
+
+    transactions.forEach(transaction => {
+        const row = tableBody.insertRow();
+        const values = [
+            formatDate(transaction.Date),
+            getTransactionTitle(transaction),
+            getTransactionCategory(transaction),
+            getTransactionPaymentSource(transaction, accounts),
+            formatTransactionAmount(transaction)
+        ];
+
+        values.forEach((value, index) => {
+            const cell = row.insertCell();
+            cell.className = TRANSACTION_COLUMNS[index].className;
+            cell.dataset.label = TRANSACTION_COLUMNS[index].label;
+            cell.textContent = value;
+            if (index === 4) cell.classList.add(`transaction-${getTransactionType(transaction)}`);
+        });
+
+        const actionCell = row.insertCell();
+        actionCell.className = TRANSACTION_COLUMNS[5].className;
+        actionCell.dataset.label = TRANSACTION_COLUMNS[5].label;
+        actionCell.appendChild(createTransactionActionButton(transaction, accounts));
+    });
+}
+
 // Updates "Total records" and the text under "Recent transactions"
 function updateRecordCount(count) {
 
@@ -965,17 +1077,40 @@ function updateRecordCount(count) {
 
 }
 
-// userId = the logged-in user's id (only their own records are shown)
-async function loadTransactions(tableBody, userId) {
-
+async function loadTransactionHistory(userId) {
+    const fetchPage = offset => db.from("Transactions").select("*")
+        .eq("UserID", userId)
+        .order("Date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("TransactionID", { ascending: false })
+        .range(offset, offset + TRANSACTION_FETCH_PAGE_SIZE - 1);
     const [transactionResult, accountResult] = await Promise.all([
-        db.from("Transactions").select("*").eq("UserID", userId).order("Date", { ascending: false }),
+        fetchPage(0),
         db.from("BankAccounts").select("BankAccountID,Name").eq("UserID", userId)
     ]);
     if (transactionResult.error) throw transactionResult.error;
     if (accountResult.error) throw accountResult.error;
-    const data = transactionResult.data || [];
-    const accounts = new Map((accountResult.data || []).map(account => [account.BankAccountID, account.Name]));
+
+    const transactions = transactionResult.data || [];
+    let batchSize = transactions.length;
+    while (batchSize === TRANSACTION_FETCH_PAGE_SIZE) {
+        const { data, error } = await fetchPage(transactions.length);
+        if (error) throw error;
+        const batch = data || [];
+        transactions.push(...batch);
+        batchSize = batch.length;
+    }
+
+    return {
+        transactions,
+        accounts: new Map((accountResult.data || []).map(account => [account.BankAccountID, account.Name]))
+    };
+}
+
+// userId = the logged-in user's id (only their own records are shown)
+async function loadTransactions(tableBody, userId) {
+
+    const { transactions: data, accounts } = await loadTransactionHistory(userId);
 
     updateRecordCount(data.length);
     const income = data.reduce(function (total, transaction) {
@@ -995,40 +1130,12 @@ async function loadTransactions(tableBody, userId) {
     if (totalExpenses) totalExpenses.textContent = formatPeso(expenses);
     if (totalNetCashFlow) totalNetCashFlow.textContent = formatPeso(income - expenses);
 
-    if (data.length === 0) {
-        showTableMessage(tableBody, "No transactions yet. Click \"Add transaction\" to record your first one.");
-        return;
-    }
-
-    tableBody.innerHTML = "";
-
-    data.forEach(function (transaction) {
-
-        const row = document.createElement("tr");
-
-        const values = [
-            formatDate(transaction.Date),
-            getTransactionTitle(transaction),
-            getTransactionCategory(transaction),
-            createTransactionTypeBadge(getTransactionType(transaction)),
-            getTransactionPaymentSource(transaction, accounts),
-            formatTransactionAmount(transaction)
-        ];
-        values.forEach(function (value, index) {
-            const cell = document.createElement("td");
-            cell.className = TRANSACTION_COLUMNS[index].className;
-            cell.dataset.label = TRANSACTION_COLUMNS[index].label;
-            if (index === 3) cell.appendChild(value);
-            else {
-                cell.textContent = value;
-                if (index === 5) cell.classList.add(`transaction-${getTransactionType(transaction)}`);
-            }
-            row.appendChild(cell);
-        });
-
-        tableBody.appendChild(row);
-
-    });
+    renderTransactionRows(
+        tableBody,
+        data.slice(0, DASHBOARD_TRANSACTION_LIMIT),
+        accounts,
+        "No transactions yet. Click \"Add transaction\" to record your first one."
+    );
 
 }
 
@@ -2131,6 +2238,7 @@ async function setupDashboard() {
     // These work even before the data loads
     setupSidebar();
     setupLogout();
+    setupTransactionDetailsModal();
 
     try {
 
@@ -2794,72 +2902,13 @@ async function setupTransactionsPage() {
             document.getElementById("pageNet").textContent = formatPeso(income - expenses);
             document.getElementById("transactionResultSummary").textContent =
                 `${rows.length} ${rows.length === 1 ? "transaction" : "transactions"}`;
-            body.replaceChildren();
             const slice = rows.slice((page - 1) * Number(size.value), page * Number(size.value));
-            if (!slice.length) {
-                const row = body.insertRow();
-                const cell = row.insertCell();
-                cell.colSpan = 7;
-                cell.className = "empty-state";
-                cell.textContent = rows.length ? "No transactions match these filters." : "No transactions have been recorded yet.";
-            }
-            slice.forEach(item => {
-                const row = body.insertRow();
-                const values = [
-                    formatDate(item.Date),
-                    getTransactionTitle(item),
-                    getTransactionCategory(item),
-                    createTransactionTypeBadge(getTransactionType(item)),
-                    getTransactionPaymentSource(item, accounts),
-                    formatTransactionAmount(item)
-                ];
-                values.forEach((value, index) => {
-                    const cell = row.insertCell();
-                    cell.dataset.label = ["Date", "Transaction", "Category", "Type", "Payment source", "Amount"][index];
-                    if (index === 3) cell.appendChild(value);
-                    else cell.textContent = value;
-                    if (index === 5) {
-                        cell.className = `cell-amount transaction-${getTransactionType(item)}`;
-                    }
-                });
-                const actionCell = row.insertCell();
-                actionCell.dataset.label = "Action";
-                const button = document.createElement("button");
-                button.type = "button";
-                button.className = "transaction-view-button";
-                button.textContent = "View details";
-                button.addEventListener("click", () => {
-                    const target = document.getElementById("transactionDetailsBody");
-                    target.replaceChildren();
-                    const details = {
-                        Date: formatDate(item.Date),
-                        Transaction: getTransactionTitle(item),
-                        Category: getTransactionCategory(item),
-                        Type: getTransactionType(item) === "income" ? "Income"
-                            : getTransactionType(item) === "expenses" ? "Expenses" : "Transfer",
-                        Amount: formatTransactionAmount(item),
-                        "Payment source": getTransactionPaymentSource(item, accounts),
-                        Sender: item.Sender,
-                        Receiver: item.Reciever,
-                        Purpose: item.Purpose,
-                        Notes: item.Notes
-                    };
-                    Object.entries(details).forEach(([label, value]) => {
-                        if (!value) return;
-                        const detailRow = document.createElement("div");
-                        detailRow.className = "transaction-detail-row";
-                        const heading = document.createElement("strong");
-                        const content = document.createElement("span");
-                        heading.textContent = label;
-                        content.textContent = String(value);
-                        detailRow.append(heading, content);
-                        target.appendChild(detailRow);
-                    });
-                    document.getElementById("transactionDetailsModal").hidden = false;
-                    document.body.classList.add("no-scroll");
-                });
-                actionCell.appendChild(button);
-            });
+            renderTransactionRows(
+                body,
+                slice,
+                accounts,
+                rows.length ? "No transactions match these filters." : "No transactions have been recorded yet."
+            );
             const start = rows.length ? (page - 1) * Number(size.value) + 1 : 0;
             document.getElementById("transactionPageStatus").textContent =
                 `${start}–${Math.min(page * Number(size.value), rows.length)} of ${rows.length}`;
@@ -2869,15 +2918,9 @@ async function setupTransactionsPage() {
         };
 
         async function reloadTransactions() {
-            const [transactionResult, accountResult] = await Promise.all([
-                db.from("Transactions").select("*").eq("UserID", userId)
-                    .order("Date", { ascending: false }).order("created_at", { ascending: false }),
-                db.from("BankAccounts").select("BankAccountID,Name").eq("UserID", userId)
-            ]);
-            if (transactionResult.error) throw transactionResult.error;
-            if (accountResult.error) throw accountResult.error;
-            records = transactionResult.data || [];
-            accounts = new Map((accountResult.data || []).map(item => [item.BankAccountID, item.Name]));
+            const history = await loadTransactionHistory(userId);
+            records = history.transactions;
+            accounts = history.accounts;
 
             const selectedCategory = category.value;
             category.replaceChildren(new Option("All categories", "all"));
@@ -2904,7 +2947,7 @@ async function setupTransactionsPage() {
         source.addEventListener("change", () => { document.querySelector(".account-filter").hidden = source.value !== "bank"; });
         document.getElementById("resetTransactionFilters").addEventListener("click", () => { search.value = ""; [type, dateMode, category, source, account].forEach(el => el.value = "all"); size.value = "10"; from.value = ""; to.value = ""; document.getElementById("customDateFields").hidden = true; document.querySelector(".account-filter").hidden = true; change(); });
         document.getElementById("transactionPrevPage").addEventListener("click", () => { page--; render(); }); document.getElementById("transactionNextPage").addEventListener("click", () => { page++; render(); });
-        ["closeTransactionDetails", "dismissTransactionDetails"].forEach(id => document.getElementById(id).addEventListener("click", () => { document.getElementById("transactionDetailsModal").hidden = true; document.body.classList.remove("no-scroll"); }));
+        setupTransactionDetailsModal();
         document.getElementById("exportTransactions").addEventListener("click", () => {
             const quote = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
             const rows = filtered();
@@ -2932,7 +2975,7 @@ async function setupTransactionsPage() {
         body.replaceChildren();
         const row = body.insertRow();
         const cell = row.insertCell();
-        cell.colSpan = 7;
+        cell.colSpan = TRANSACTION_COLUMNS.length;
         cell.className = "empty-state";
         cell.textContent = "Unable to load transactions. Refresh the page to try again.";
     }
