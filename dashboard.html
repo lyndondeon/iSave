@@ -216,7 +216,7 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
                             <path d="M12 5v14M5 12h14"/>
                         </svg>
-                        Add transaction
+                        Add Transaction
                     </button>
                 </div>
 
@@ -225,11 +225,11 @@
                         <thead>
                             <tr>
                                 <th scope="col">Date</th>
-                                <th scope="col">Transaction Name</th>
+                                <th scope="col">Transaction</th>
                                 <th scope="col">Category</th>
-                                <th scope="col">Payment</th>
+                                <th scope="col">Type</th>
+                                <th scope="col">Payment source</th>
                                 <th scope="col" class="cell-amount">Amount</th>
-                                <th scope="col">Action</th>
                             </tr>
                         </thead>
 
@@ -271,26 +271,6 @@
 
 </div>
 
-
-<div class="modal-overlay" id="transactionDetailsModal" hidden>
-    <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="transactionDetailsTitle">
-        <div class="modal-header">
-            <div>
-                <h2 id="transactionDetailsTitle">Transaction details</h2>
-                <p>Complete information for this record.</p>
-            </div>
-            <button type="button" class="modal-close" id="closeTransactionDetails" aria-label="Close">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                    <path d="M18 6 6 18M6 6l12 12"/>
-                </svg>
-            </button>
-        </div>
-        <div id="transactionDetailsBody" class="transaction-details-body"></div>
-        <div class="modal-actions">
-            <button type="button" class="button button-secondary" id="dismissTransactionDetails">Close</button>
-        </div>
-    </div>
-</div>
 
 <!-- =====================================================
      ADD TRANSACTION MODAL
@@ -471,7 +451,7 @@
                     <input id="expenseDate" class="input" type="date" required>
                 </div>
                 <div class="form-group">
-                    <label for="expenseCategory">Category Name</label>
+                    <label for="expenseCategory">Category</label>
                     <input id="expenseCategory" class="input" type="text" maxlength="100" placeholder="e.g. Food, Transport" required>
                 </div>
                 <div class="form-group">
