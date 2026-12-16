@@ -1,23 +1,16 @@
 // iSave | Dashboard
 
-// -----------------------------------------------------
-// 6H. Start the dashboard
-// -----------------------------------------------------
-
+// Show the navigation first, then load data for the signed-in user.
 async function setupDashboard() {
-
     const tableBody = document.getElementById("transactionTableBody");
 
-    // Not on the dashboard page
     if (!tableBody) return;
 
-    // These work even before the data loads
     setupSidebar();
     setupLogout();
     setupTransactionDetailsModal();
 
     try {
-
         // Only logged-in users can see the dashboard
         const { data, error } = await db.auth.getSession();
 
@@ -31,24 +24,22 @@ async function setupDashboard() {
         const user = data.session.user;
 
         showUserInfo(user);
-        const loanPayment = setupLoanPaymentModal(user.id, function () {
+
+        // A loan payment affects both the history and the balance.
+        function refreshAfterPayment() {
             return Promise.all([loadTransactions(tableBody, user.id), loadDashboardBalance(user.id)]);
-        });
+        }
+        const loanPayment = setupLoanPaymentModal(user.id, refreshAfterPayment);
         setupTransactionModal(tableBody, user.id, loanPayment.open);
 
+        // Initial load shows the recent transactions before the account total.
         await loadTransactions(tableBody, user.id);
         await loadDashboardBalance(user.id);
-
     } catch (error) {
-
         logError("DASHBOARD", error);
         showTableMessage(tableBody, "Failed to load transactions. Refresh the page to try again.");
-
     }
-
 }
 
-// Start Dashboard
-document.addEventListener("DOMContentLoaded", function () {
-    setupDashboard();
-});
+// Start after the page elements are ready.
+document.addEventListener("DOMContentLoaded", setupDashboard);

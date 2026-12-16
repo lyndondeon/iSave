@@ -1,10 +1,8 @@
 # iSave
 # Database migrations
 
-Apply these files in the Supabase SQL editor, in order:
+For a new setup, run [Supabase queries.sql](Database/Supabase%20queries.sql) first, then [loan_category_fix.sql](Database/loan_category_fix.sql).
 
-1. `Database/loans_migration.sql`
-2. `Database/expenses_migration.sql`
-3. `Database/transactions_migration.sql`
+For an existing installation with transaction and bank migrations, run only [loan_category_fix.sql](Database/loan_category_fix.sql) in the Supabase SQL Editor. The result should include `p_category text` in `loan_parameters`. The migration keeps existing loans and payment schedules intact.
 
-The transactions migration adds explicit transaction types, account vendor and idempotency fields, and atomic RPCs for loan creation/payments, payroll, expenses, bank accounts, and transfers. It also enforces case-insensitive bank account name uniqueness per user. If it reports existing duplicate account names, rename or remove the duplicates before retrying. The Expenses modal stores category and category definition as user-entered text because the project has no category registry.
+The transactions migration adds explicit transaction types, account vendor and idempotency fields, and atomic RPCs for loan creation/payments, payroll, expenses, bank accounts, and transfers. It also enforces case-insensitive bank account name uniqueness per user. If it reports existing duplicate account names, rename or remove the duplicates before retrying. The Expenses modal uses a searchable category list and stores the category definition separately.

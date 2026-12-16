@@ -945,10 +945,23 @@ begin
 end;
 $$;
 
+-- Payroll | Store the selected cutoff instead of calculating it from the date.
+alter table public."Transactions"
+    alter column "Payroll" type text using (
+        case "Payroll"::text when '1' then '1st' when '2' then '2nd' else "Payroll"::text end
+    );
+
+alter table public."Transactions" drop constraint if exists transactions_payroll_cutoff_check;
+alter table public."Transactions" add constraint transactions_payroll_cutoff_check
+    check ("Payroll" in ('1st', '2nd'));
+
+drop function if exists public.record_payroll_transaction(uuid, numeric, date, uuid);
+
 create or replace function public.record_payroll_transaction(
     p_bank_account_id uuid,
     p_amount numeric,
     p_date date,
+    p_payroll text,
     p_operation_id uuid
 ) returns uuid
 language plpgsql
@@ -958,7 +971,6 @@ as $$
 declare
     v_user_id uuid := auth.uid();
     v_account public."BankAccounts"%rowtype;
-    v_payroll integer;
     v_transaction_id uuid;
 begin
     if v_user_id is null then raise exception 'Authentication required'; end if;
@@ -966,6 +978,9 @@ begin
     select "TransactionID" into v_transaction_id from public."Transactions"
     where "UserID" = v_user_id and "OperationID" = p_operation_id;
     if found then return v_transaction_id; end if;
+    if p_payroll is null or p_payroll not in ('1st', '2nd') then
+        raise exception 'Select the first or second payroll cutoff';
+    end if;
     if p_amount is null or p_amount <= 0 or p_amount <> round(p_amount, 2) then
         raise exception 'Payroll amount must be positive and use no more than two decimal places';
     end if;
@@ -974,7 +989,6 @@ begin
     select * into v_account from public."BankAccounts"
     where "BankAccountID" = p_bank_account_id and "UserID" = v_user_id for update;
     if not found then raise exception 'Payroll destination account not found'; end if;
-    v_payroll := case when extract(day from p_date) >= 26 or extract(day from p_date) <= 10 then 1 else 2 end;
 
     update public."BankAccounts" set "Balance" = "Balance" + p_amount
     where "BankAccountID" = p_bank_account_id and "UserID" = v_user_id;
@@ -983,13 +997,17 @@ begin
         "UserID", "Date", "Payroll", "Sender", "Amount", "Reciever", "Purpose",
         "Transaction", "BankAccountID", "Category", "Type", "PaymentSource", "OperationID"
     ) values (
-        v_user_id, p_date, v_payroll, 'Payroll', p_amount, v_account."Name",
+        v_user_id, p_date, p_payroll, 'Payroll', p_amount, v_account."Name",
         'Payroll deposit', 'Payroll', p_bank_account_id, 'Payroll', 'Income',
         v_account."Name", p_operation_id
     ) returning "TransactionID" into v_transaction_id;
     return v_transaction_id;
 end;
 $$;
+
+revoke all on function public.record_payroll_transaction(uuid, numeric, date, text, uuid) from public, anon;
+grant execute on function public.record_payroll_transaction(uuid, numeric, date, text, uuid) to authenticated;
+notify pgrst, 'reload schema';
 
 create or replace function public.record_expense_transaction(
     p_amount numeric,
@@ -1193,8 +1211,6 @@ revoke all on function public.create_loan_with_schedule(text, numeric, numeric, 
 grant execute on function public.create_loan_with_schedule(text, numeric, numeric, text, date, integer, boolean, uuid) to authenticated;
 revoke all on function public.record_loan_payment(uuid, uuid, uuid, numeric, date, uuid) from public;
 grant execute on function public.record_loan_payment(uuid, uuid, uuid, numeric, date, uuid) to authenticated;
-revoke all on function public.record_payroll_transaction(uuid, numeric, date, uuid) from public;
-grant execute on function public.record_payroll_transaction(uuid, numeric, date, uuid) to authenticated;
 revoke all on function public.record_expense_transaction(numeric, date, text, text, text, text, uuid, text, uuid) from public;
 grant execute on function public.record_expense_transaction(numeric, date, text, text, text, text, uuid, text, uuid) to authenticated;
 revoke all on function public.create_bank_account(text, text, numeric, date, uuid) from public;

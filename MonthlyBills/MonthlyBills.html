@@ -1,71 +1,413 @@
 <!DOCTYPE html>
+<!-- iSave | Monthly Bills -->
 <html lang="en" class="app-page">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Monthly Bills | iSave</title>
-    <!-- Monthly Bills | Styles -->
-    <link rel="stylesheet" href="../AppBase.css">
-    <link rel="stylesheet" href="MonthlyBillsCSS.css">
-    <link rel="stylesheet" href="../UniversalCSS.css">
-    <link rel="stylesheet" href="../UniversalResponsive.css">
-</head>
-<body>
-<div class="app">
-    <aside class="sidebar" id="sidebar" aria-label="Main menu">
-        <div class="sidebar-header"><div class="brand"><div class="brand-logo" aria-hidden="true">i</div><span class="brand-name">iSave</span></div><button type="button" id="closeSidebar" class="close-sidebar" aria-label="Close menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-        <nav class="sidebar-nav">
-            <a href="../Dashboard/Dashboard.html" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>Dashboard</a>
-            <a href="../Transactions/Transactions.html" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Transactions</a>
-            <a href="../Loans/Loans.html" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15v2M12 10v7M17 6v11"/></svg>Loans</a>
-            <a href="../MonthlyBills/MonthlyBills.html" class="nav-link active" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h3M8 17h6"/></svg>Monthly Bills</a>
-            <a href="../Banks/Banks.html" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 10V7l7-4 7 4v3M5 10v9m4-9v9m6-9v9m4-9v9M3 21h18"/></svg>Banks</a>
-            <a href="#" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Settings</a>
-        </nav>
-        <div class="sidebar-footer"><button type="button" id="logoutButton" class="nav-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>Log out</button><p class="sidebar-quote">"Small steps today, big savings tomorrow."</p></div>
-    </aside>
-    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
-    <div class="main-area">
-        <header class="topbar"><button type="button" id="openSidebar" class="hamburger" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><div class="page-title"><h1>Monthly Bills</h1><p>Personal finance manager</p></div><div class="topbar-right"><span class="system-label">Personal database</span><div class="user-avatar" aria-hidden="true">U</div></div></header>
-        <main class="main-content loans-content">
-            <section class="loans-intro"><div><h2>Monthly Bills</h2><p>Track your recurring monthly financial commitments.</p></div><div class="loans-intro-actions"><p class="loans-month" id="billMonthLabel"></p><button type="button" class="button button-primary" id="addBillButton">Add Bill</button></div></section>
-            <section class="loan-summary-grid" aria-label="Monthly bill summary">
-                <article class="loan-metric"><span>Monthly Total</span><strong id="billMonthlyTotal">₱0.00</strong><small>Expected recurring expenses</small></article>
-                <article class="loan-metric"><span>Due This Month</span><strong id="billDueTotal">₱0.00</strong><small id="billDueCount">0 bills due</small></article>
-                <article class="loan-metric"><span>Categories</span><strong id="billCategoryCount">0</strong><small>Categories in your list</small></article>
-                <article class="loan-metric"><span>Upcoming</span><strong id="billUpcomingCount">0</strong><small>Due in the next 7 days</small></article>
-            </section>
-            <section class="loan-panel schedule-panel" aria-labelledby="billScheduleTitle">
-                <div class="loan-panel-header"><div><h3 id="billScheduleTitle">Due Date for the Month</h3><p>Monthly bill schedule</p></div><button type="button" class="button button-secondary" id="toggleBillSchedule" aria-expanded="false">View</button></div>
-                <div class="schedule-progress"><div class="schedule-progress-values"><strong id="billScheduledTotal">₱0.00</strong><span> expected this month</span></div><div class="progress-track" role="progressbar" aria-label="Bills due this month" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill"></div></div><p id="billScheduleCaption">Add bills to see your monthly schedule.</p></div>
-                <div id="billSchedule" class="due-schedules" hidden></div>
-            </section>
-            <section class="loan-panel" aria-labelledby="billListTitle"><div class="loan-panel-header"><div><h3 id="billListTitle">List of Monthly Bills</h3><p>All of your recurring obligations</p></div><span class="loan-list-count" id="billListCount">0 bills</span></div><div id="billCards" class="loan-card-grid" aria-live="polite"><p class="loan-empty">No monthly bills added yet. Add your first bill to get started.</p></div></section>
-        </main>
-        <footer class="footer"><span>iSave Database Management System</span><span>Simple. Organized. Secure.</span></footer>
-    </div>
-</div>
-<div class="modal-overlay" id="monthlyBillModal" hidden>
-    <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="monthlyBillTitle">
-        <div class="modal-header"><div><h2 id="monthlyBillTitle">Monthly Bills</h2><p>Add a recurring monthly financial obligation.</p></div><button type="button" class="modal-close" id="closeBillModal" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-        <form id="monthlyBillForm" class="transaction-form">
-            <div class="form-body loan-payment-fields">
-                <div class="form-group"><label for="billName">Name</label><input id="billName" class="input" type="text" maxlength="100" placeholder="e.g. Meralco" required></div>
-                <div class="form-group"><label for="billDate">Date</label><input id="billDate" class="input" type="date" required></div>
-                <div class="form-group full-width" id="billCategoryGroup"><label for="billCategory">Category</label><select id="billCategory" class="input" required><option value="">Select a category</option><option>Water Bill</option><option>Electricity Bill</option><option>Internet Bill</option><option>Telephone Bill</option><option>Insurance</option><option>Rent</option><option>Subscription</option><option>Others</option></select></div>
-                <div class="form-group" id="otherBillCategoryGroup" hidden><label for="otherBillCategory">Other Category</label><input id="otherBillCategory" class="input" type="text" maxlength="100" placeholder="Enter category name"></div>
-                <div class="form-group full-width"><div class="date-label-row"><label for="billAmount">Amount Monthly</label><label class="toggle"><input id="fixedBillAmount" type="checkbox" checked><span class="toggle-track" aria-hidden="true"></span><span id="billAmountModeLabel">Fixed monthly amount</span></label></div><div class="amount-field"><span aria-hidden="true">₱</span><input id="billAmount" class="input" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required></div><p class="field-hint" id="billAmountHint" hidden>Tentative / Variable Amount</p></div>
-                <div class="form-group full-width"><label for="billVendor">Vendor</label><input id="billVendor" class="input" type="text" maxlength="100" placeholder="e.g. Meralco" required></div>
-                <div class="form-group full-width"><label for="billNotes">Notes <span class="optional-label">(optional)</span></label><textarea id="billNotes" class="input" rows="3" maxlength="500" placeholder="Additional information about this bill"></textarea></div>
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Monthly Bills | iSave</title>
+        <!-- Stylesheets in cascade order -->
+        <link rel="stylesheet" href="../AppBase.css" />
+        <link rel="stylesheet" href="MonthlyBillsCSS.css" />
+        <link rel="stylesheet" href="../UniversalCSS.css" />
+        <link rel="stylesheet" href="../UniversalResponsive.css" />
+    </head>
+    <body>
+        <div class="app">
+            <!-- Sidebar and mobile menu -->
+            <aside class="sidebar" id="sidebar" aria-label="Main menu">
+                <div class="sidebar-header">
+                    <div class="brand">
+                        <div class="brand-logo" aria-hidden="true">i</div>
+                        <span class="brand-name">iSave</span>
+                    </div>
+                    <button type="button" id="closeSidebar" class="close-sidebar" aria-label="Close menu">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="22"
+                            height="22"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Page links -->
+                <nav class="sidebar-nav">
+                    <a href="../Dashboard/Dashboard.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 10.5 12 3l9 7.5" />
+                            <path d="M5 9.5V21h14V9.5" />
+                        </svg>
+                        Dashboard
+                    </a>
+                    <a href="../Transactions/Transactions.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                        </svg>
+                        Transactions
+                    </a>
+                    <a href="../Loans/Loans.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 3v18h18" />
+                            <path d="M7 15v2M12 10v7M17 6v11" />
+                        </svg>
+                        Loans
+                    </a>
+                    <a href="../MonthlyBills/MonthlyBills.html" class="nav-link active" aria-current="page">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <rect x="3" y="4" width="18" height="17" rx="2" />
+                            <path d="M16 2v4M8 2v4M3 10h18M8 14h3M8 17h6" />
+                        </svg>
+                        Monthly Bills
+                    </a>
+                    <a href="../Banks/Banks.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 10h18M5 10V7l7-4 7 4v3M5 10v9m4-9v9m6-9v9m4-9v9M3 21h18" />
+                        </svg>
+                        Banks
+                    </a>
+                    <a href="#" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+                        </svg>
+                        Settings
+                    </a>
+                </nav>
+
+                <!-- Log out and savings reminder -->
+                <div class="sidebar-footer">
+                    <button type="button" id="logoutButton" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <path d="m16 17 5-5-5-5M21 12H9" />
+                        </svg>
+                        Log out
+                    </button>
+                    <p class="sidebar-quote">"Small steps today, big savings tomorrow."</p>
+                </div>
+            </aside>
+
+            <!-- Backdrop for the mobile menu -->
+            <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+            <div class="main-area">
+                <!-- Page title and user profile -->
+                <header class="topbar">
+                    <button
+                        type="button"
+                        id="openSidebar"
+                        class="hamburger"
+                        aria-label="Open menu"
+                        aria-controls="sidebar"
+                        aria-expanded="false"
+                    >
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="22"
+                            height="22"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M3 6h18M3 12h18M3 18h18" />
+                        </svg>
+                    </button>
+                    <div class="page-title">
+                        <h1>Monthly Bills</h1>
+                        <p>Personal finance manager</p>
+                    </div>
+                    <div class="topbar-right">
+                        <span class="system-label">Personal database</span>
+                        <div class="user-avatar" aria-hidden="true">U</div>
+                    </div>
+                </header>
+
+                <!-- Main content -->
+                <main class="main-content loans-content">
+                    <!-- Monthly bills and Add Bill button -->
+                    <section class="loans-intro">
+                        <div>
+                            <h2>Monthly Bills</h2>
+                            <p>Track your recurring monthly financial commitments.</p>
+                        </div>
+                        <div class="loans-intro-actions">
+                            <p class="loans-month" id="billMonthLabel"></p>
+                            <button type="button" class="button button-primary" id="addBillButton">
+                                Add Bill
+                            </button>
+                        </div>
+                    </section>
+
+                    <!-- Bill totals -->
+                    <section class="loan-summary-grid" aria-label="Monthly bill summary">
+                        <article class="loan-metric">
+                            <span>Monthly Total</span>
+                            <strong id="billMonthlyTotal">₱0.00</strong>
+                            <small>Expected recurring expenses</small>
+                        </article>
+                        <article class="loan-metric">
+                            <span>Due This Month</span>
+                            <strong id="billDueTotal">₱0.00</strong>
+                            <small id="billDueCount">0 bills due</small>
+                        </article>
+                        <article class="loan-metric">
+                            <span>Categories</span>
+                            <strong id="billCategoryCount">0</strong>
+                            <small>Categories in your list</small>
+                        </article>
+                        <article class="loan-metric">
+                            <span>Upcoming</span>
+                            <strong id="billUpcomingCount">0</strong>
+                            <small>Due in the next 7 days</small>
+                        </article>
+                    </section>
+
+                    <!-- Schedule for this month -->
+                    <section class="loan-panel schedule-panel" aria-labelledby="billScheduleTitle">
+                        <div class="loan-panel-header">
+                            <div>
+                                <h3 id="billScheduleTitle">Due Date for the Month</h3>
+                                <p>Monthly bill schedule</p>
+                            </div>
+                            <button
+                                type="button"
+                                class="button button-secondary"
+                                id="toggleBillSchedule"
+                                aria-expanded="false"
+                            >
+                                View
+                            </button>
+                        </div>
+
+                        <!-- Scheduled amount -->
+                        <div class="schedule-progress">
+                            <div class="schedule-progress-values">
+                                <strong id="billScheduledTotal">₱0.00</strong>
+                                <span>expected this month</span>
+                            </div>
+                            <div
+                                class="progress-track"
+                                role="progressbar"
+                                aria-label="Bills due this month"
+                                aria-valuemin="0"
+                                aria-valuemax="100"
+                                aria-valuenow="0"
+                            >
+                                <div class="progress-fill"></div>
+                            </div>
+                            <p id="billScheduleCaption">Add bills to see your monthly schedule.</p>
+                        </div>
+
+                        <!-- Due dates filled by MonthlyBillsJS.js -->
+                        <div id="billSchedule" class="due-schedules" hidden></div>
+                    </section>
+
+                    <!-- Bill cards -->
+                    <section class="loan-panel" aria-labelledby="billListTitle">
+                        <div class="loan-panel-header">
+                            <div>
+                                <h3 id="billListTitle">List of Monthly Bills</h3>
+                                <p>All of your recurring obligations</p>
+                            </div>
+                            <span class="loan-list-count" id="billListCount">0 bills</span>
+                        </div>
+                        <div id="billCards" class="loan-card-grid" aria-live="polite">
+                            <p class="loan-empty">
+                                No monthly bills added yet. Add your first bill to get started.
+                            </p>
+                        </div>
+                    </section>
+                </main>
+
+                <!-- Footer -->
+                <footer class="footer">
+                    <span>iSave Database Management System</span>
+                    <span>Simple. Organized. Secure.</span>
+                </footer>
             </div>
-            <div class="modal-actions"><button type="button" class="button button-secondary" id="cancelBillModal">Cancel</button><button type="submit" class="button button-primary">Save Bill</button></div>
-        </form>
-    </div>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<!-- Shared scripts -->
-<script src="../UniversalJS.js"></script>
-<!-- Monthly Bills -->
-<script src="MonthlyBillsJS.js"></script>
-</body>
+        </div>
+
+        <!-- Add a bill for this session -->
+        <div class="modal-overlay" id="monthlyBillModal" hidden>
+            <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="monthlyBillTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="monthlyBillTitle">Monthly Bills</h2>
+                        <p>Add a recurring monthly financial obligation.</p>
+                    </div>
+                    <button type="button" class="modal-close" id="closeBillModal" aria-label="Close">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="20"
+                            height="20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <form id="monthlyBillForm" class="transaction-form">
+                    <div class="form-body loan-payment-fields">
+                        <!-- Bill details -->
+                        <div class="form-group">
+                            <label for="billName">Name</label>
+                            <input
+                                id="billName"
+                                class="input"
+                                type="text"
+                                maxlength="100"
+                                placeholder="e.g. Meralco"
+                                required
+                            />
+                        </div>
+                        <div class="form-group">
+                            <label for="billDate">Date</label>
+                            <input id="billDate" class="input" type="date" required />
+                        </div>
+                        <div class="form-group full-width" id="billCategoryGroup">
+                            <label for="billCategory">Category</label>
+                            <select id="billCategory" class="input" required>
+                                <option value="">Select a category</option>
+                                <option>Water Bill</option>
+                                <option>Electricity Bill</option>
+                                <option>Internet Bill</option>
+                                <option>Telephone Bill</option>
+                                <option>Insurance</option>
+                                <option>Rent</option>
+                                <option>Subscription</option>
+                                <option>Others</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="otherBillCategoryGroup" hidden>
+                            <label for="otherBillCategory">Other Category</label>
+                            <input
+                                id="otherBillCategory"
+                                class="input"
+                                type="text"
+                                maxlength="100"
+                                placeholder="Enter category name"
+                            />
+                        </div>
+
+                        <!-- Fixed or variable amount -->
+                        <div class="form-group full-width">
+                            <div class="date-label-row">
+                                <label for="billAmount">Amount Monthly</label>
+                                <label class="toggle">
+                                    <input id="fixedBillAmount" type="checkbox" checked />
+                                    <span class="toggle-track" aria-hidden="true"></span>
+                                    <span id="billAmountModeLabel">Fixed monthly amount</span>
+                                </label>
+                            </div>
+                            <div class="amount-field">
+                                <span aria-hidden="true">₱</span>
+                                <input
+                                    id="billAmount"
+                                    class="input"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    inputmode="decimal"
+                                    placeholder="0.00"
+                                    required
+                                />
+                            </div>
+                            <p class="field-hint" id="billAmountHint" hidden>Tentative / Variable Amount</p>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="billVendor">Vendor</label>
+                            <input
+                                id="billVendor"
+                                class="input"
+                                type="text"
+                                maxlength="100"
+                                placeholder="e.g. Meralco"
+                                required
+                            />
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="billNotes">
+                                Notes
+                                <span class="optional-label">(optional)</span>
+                            </label>
+                            <textarea
+                                id="billNotes"
+                                class="input"
+                                rows="3"
+                                maxlength="500"
+                                placeholder="Additional information about this bill"
+                            ></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Cancel or save the bill -->
+                    <div class="modal-actions">
+                        <button type="button" class="button button-secondary" id="cancelBillModal">
+                            Cancel
+                        </button>
+                        <button type="submit" class="button button-primary">Save Bill</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <!-- Supabase client and shared functions -->
+        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+        <script src="../UniversalJS.js"></script>
+        <!-- Monthly Bills page logic -->
+        <script src="MonthlyBillsJS.js"></script>
+    </body>
 </html>

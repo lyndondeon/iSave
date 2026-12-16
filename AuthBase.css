@@ -1,9 +1,6 @@
 /* iSave | Login and Create Account – theme and form fields */
 
-/* =====================================
-   GLOBAL
-===================================== */
-
+/* Global */
 * {
     margin: 0;
     padding: 0;
@@ -11,73 +8,50 @@
 }
 
 :root {
-
     --primary: #477653;
     --primary-dark: #365d40;
     --primary-light: #e5efe7;
-
     --background: #f5f8f5;
     --surface: #ffffff;
-
     --text: #273b2c;
     --text-secondary: #7b8b7e;
-
     --border: #e6ece6;
-
     --success: #397047;
     --danger: #b84b4b;
-
 }
 
 body {
     min-height: 100vh;
-
     font-family: "Segoe UI", Arial, sans-serif;
-
     background: var(--background);
     color: var(--text);
 }
 
-/* =====================================
-   FORM INPUTS
-===================================== */
-
+/* Form inputs */
 .form-group {
     margin-bottom: 25px;
 }
 
 .form-group label {
     display: block;
-
     margin-bottom: 10px;
-
     color: var(--text);
-
     font-size: 12px;
     font-weight: 700;
 }
 
 .form-group input {
-
     width: 100%;
     height: 49px;
-
     padding: 0 15px;
-
     background: #fbfdfb;
-
     border: 1px solid #dfe8df;
     border-radius: 8px;
-
     outline: none;
-
     font-family: inherit;
     font-size: 13px;
-
     color: var(--text);
-
     transition: 0.2s;
-
 }
 
 .form-group input::placeholder {
@@ -86,19 +60,14 @@ body {
 
 .form-group input:focus {
     border-color: var(--primary);
-
     background: #ffffff;
-
     box-shadow:
         0 0 0 3px rgba(71,118,83,0.09);
 }
 
 .form-group small {
     display: block;
-
     margin-top: 8px;
-
     color: #89978c;
-
     font-size: 10px;
 }

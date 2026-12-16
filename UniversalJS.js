@@ -1,31 +1,16 @@
 // iSave | Shared scripts for all pages
 
-// =====================================================
-// 1. SUPABASE SETUP
-// =====================================================
-// The "publishable" key is safe to show in the browser.
-// Your data is protected by RLS (Row Level Security)
-// in the Supabase dashboard.
+// --- Supabase connection ---
+// All pages use one Supabase client. The database controls access to each user’s rows.
 
 const SUPABASE_URL = "https://yvmaiuaitwyhkhsxvari.supabase.co";
 const SUPABASE_KEY = "sb_publishable_O1BFpAxcpbB_Clh3ragvKQ_Az6Jvviy";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-
-// =====================================================
-// 2. MESSAGE BOX (replaces alert)
-// =====================================================
-// How to use:
-//
-//   await showMessage("error", "Title here", "Message here");
-//
-// Types: "success", "error", "warning", "info"
-//
-// Because of "await", the code waits until the user
-// clicks OK before it continues.
-// The message box styles are added by this script,
-// so you don't need to change your HTML or CSS.
+// --- Message dialog ---
+// Example: await showMessage("error", "Title", "Message");
+// The promise resolves when the user dismisses the dialog.
 
 const MESSAGE_ICONS = {
     success: "✓",
@@ -36,7 +21,6 @@ const MESSAGE_ICONS = {
 
 // Adds the message box CSS to the page (only once)
 function addMessageBoxStyles() {
-
     if (document.getElementById("messageBoxStyles")) return;
 
     const style = document.createElement("style");
@@ -164,16 +148,13 @@ function addMessageBoxStyles() {
     `;
 
     document.head.appendChild(style);
-
 }
 
 // Shows the message box
 function showMessage(type, title, message) {
-
     addMessageBoxStyles();
 
     return new Promise(function (resolve) {
-
         // Build the dark background (overlay) and the box
         const overlay = document.createElement("div");
         overlay.className = "message-overlay";
@@ -217,9 +198,7 @@ function showMessage(type, title, message) {
 
         document.body.appendChild(overlay);
         okButton.focus();
-
     });
-
 }
 
 // True while a message box is on screen
@@ -227,21 +206,16 @@ function isMessageOpen() {
     return document.querySelector(".message-overlay") !== null;
 }
 
-
-// =====================================================
-// 3. HELPER FUNCTIONS
-// =====================================================
+// --- Form and error helpers ---
 
 // Prints full error details in the Console (F12)
 function logError(context, error) {
-
     console.group(`ERROR: ${context}`);
     console.error("Message:", error?.message);
     console.error("Code:", error?.code);
     console.error("Status:", error?.status);
     console.error("Full error:", error);
     console.groupEnd();
-
 }
 
 // Gets an input's value without extra spaces
@@ -251,46 +225,35 @@ function getValue(inputId) {
 
 // Puts the cursor in an input
 function focusField(inputId) {
-
     const input = document.getElementById(inputId);
 
     if (input) input.focus();
-
 }
 
 // Shows a problem, then puts the cursor in the field that caused it
 // problem = { fieldId, title, message }
 async function showFormProblem(problem, type = "error") {
-
     await showMessage(type, problem.title, problem.message);
 
     if (problem.fieldId) focusField(problem.fieldId);
-
 }
 
 // Turns a button's loading state on or off
 // (it remembers the button's original content, so the HTML
 //  of the button never has to be repeated in this file)
 function setButtonLoading(button, isLoading, loadingText) {
-
     if (isLoading) {
-
         button.dataset.originalHtml = button.innerHTML;
         button.textContent = loadingText;
         button.disabled = true;
-
     } else {
-
         button.innerHTML = button.dataset.originalHtml;
         button.disabled = false;
-
     }
-
 }
 
 // Show / hide password button
 function setupPasswordToggle(inputId, buttonId) {
-
     const input = document.getElementById(inputId);
     const button = document.getElementById(buttonId);
 
@@ -301,90 +264,332 @@ function setupPasswordToggle(inputId, buttonId) {
     const isUpperCase = originalText === originalText.toUpperCase();
 
     button.addEventListener("click", function () {
-
         const isHidden = input.type === "password";
         const newText = isHidden ? "Hide" : "Show";
 
         input.type = isHidden ? "text" : "password";
         button.textContent = isUpperCase ? newText.toUpperCase() : newText;
         button.setAttribute("aria-label", `${newText} password`);
-
     });
-
 }
 
 // Friendly message for "no internet" and "too many attempts" errors.
 // Returns null if the error is something else.
 function getCommonProblem(error) {
-
     const code = error?.code ?? "";
     const message = (error?.message ?? "").toLowerCase();
 
     if (error?.status === 429 || code.includes("rate_limit")) {
-
         return {
             fieldId: null,
             title: "Too many attempts",
             message: "Wait a few minutes, then try again."
         };
-
     }
 
     if (message.includes("failed to fetch")) {
-
         return {
             fieldId: null,
             title: "No connection",
             message: "Check your internet connection, then try again."
         };
-
     }
 
     return null;
-
 }
 
-// Shared transaction table, formatting, navigation and modals
+// Build a text element for a card or a table without treating user input as HTML.
+function createTextElement(tag, text, className = "") {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    element.textContent = text;
+    return element;
+}
 
-// -----------------------------------------------------
-// 6A. Table columns
-// -----------------------------------------------------
-// key       = column name in the Supabase "Transactions" table
-// label     = column name shown to the user (also used on phones)
-// className = CSS class for the cell (see UniversalCSS.css)
-// format    = (optional) changes how the value looks
+// Opening a dialog stops the page behind it from scrolling.
+function showDialog(dialog) {
+    dialog.hidden = false;
+    document.body.classList.add("no-scroll");
+}
+
+function closeDialog(dialog, returnFocus) {
+    dialog.hidden = true;
+    document.body.classList.remove("no-scroll");
+    if (returnFocus) returnFocus.focus();
+}
+
+// Keep the button text and its accessibility state in sync.
+function toggleSchedule(button, panel) {
+    panel.hidden = !panel.hidden;
+    button.setAttribute("aria-expanded", String(!panel.hidden));
+    button.textContent = panel.hidden ? "View" : "Hide";
+}
+
+// "Today" locks the field. Switching it off lets the user choose the date.
+function updateDateInput(toggle, input, hint, manualHint) {
+    if (toggle.checked) {
+        input.value = getTodayDate();
+        input.disabled = true;
+        hint.textContent = "Using today's date.";
+    } else {
+        input.disabled = false;
+        hint.textContent = manualHint;
+        input.focus();
+    }
+}
+
+// --- Searchable categories and vendors ---
+const traditionalBanks = {
+    label: "Traditional Banks",
+    items: [
+        "BDO",
+        "BPI",
+        "Metrobank",
+        "UnionBank",
+        "Security Bank",
+        "RCBC",
+        "EastWest Bank",
+        "China Bank",
+        "PNB",
+        "PSBank",
+        "CIMB Bank",
+        "AUB"
+    ]
+};
+
+function setupSearchableDropdown(input, groups) {
+    const modal = input.closest(".transaction-modal");
+    const formBody = input.closest(".form-body");
+    const list = document.createElement("div");
+    list.id = `${input.id}Options`;
+    list.className = "dropdown-options";
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", input.labels[0].textContent);
+    list.hidden = true;
+    modal.appendChild(list);
+    input.setAttribute("aria-controls", list.id);
+    const values = groups.flatMap(group => group.items);
+    let options = [];
+    let activeIndex = -1;
+    let previousValue = "";
+
+    // Only return a listed item, with its original spelling.
+    function getValue() {
+        const text = input.value.trim().toLowerCase();
+        return values.find(value => value.toLowerCase() === text) || "";
+    }
+
+    function close() {
+        list.hidden = true;
+        input.setAttribute("aria-expanded", "false");
+        input.removeAttribute("aria-activedescendant");
+    }
+
+    // Keep the list outside the scrolling form body so the last items stay reachable.
+    function positionList() {
+        if (list.hidden) return;
+        const field = input.getBoundingClientRect();
+        const body = formBody.getBoundingClientRect();
+        if (field.bottom <= body.top || field.top >= body.bottom) {
+            close();
+            return;
+        }
+        const dialog = modal.getBoundingClientRect();
+        const top = window.visualViewport?.offsetTop || 0;
+        const height = window.visualViewport?.height || window.innerHeight;
+        const below = top + height - field.bottom - 12;
+        const above = field.top - top - 12;
+        const openAbove = below < 240 && above > below;
+        list.style.width = `${field.width}px`;
+        list.style.left = `${field.left - dialog.left}px`;
+        list.style.maxHeight = `${Math.min(240, openAbove ? above : below)}px`;
+        list.style.top = openAbove ? "auto" : `${field.bottom - dialog.top + 4}px`;
+        list.style.bottom = openAbove ? `${dialog.bottom - field.top + 4}px` : "auto";
+    }
+
+    function selectOption(option) {
+        input.value = option.textContent;
+        previousValue = input.value;
+        close();
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    function showOptions(query = "") {
+        const search = query.trim().toLowerCase();
+        list.replaceChildren();
+        options = [];
+        activeIndex = -1;
+        input.removeAttribute("aria-activedescendant");
+
+        for (const group of groups) {
+            const matches = group.items.filter(item => item.toLowerCase().includes(search));
+            if (!matches.length) continue;
+            const section = document.createElement("div");
+            if (group.label) {
+                section.setAttribute("role", "group");
+                section.setAttribute("aria-label", group.label);
+                section.appendChild(createTextElement("div", group.label, "dropdown-heading"));
+            }
+            for (const item of matches) {
+                const option = createTextElement("div", item, "dropdown-option");
+                option.id = `${list.id}-${options.length}`;
+                option.setAttribute("role", "option");
+                option.setAttribute("aria-selected", "false");
+                option.addEventListener("click", () => selectOption(option));
+                options.push(option);
+                section.appendChild(option);
+            }
+            list.appendChild(section);
+        }
+        if (!options.length) {
+            list.appendChild(createTextElement("div", "No matches found", "dropdown-empty"));
+        }
+        list.hidden = false;
+        list.scrollTop = 0;
+        input.setAttribute("aria-expanded", "true");
+        positionList();
+    }
+
+    list.addEventListener("mousedown", event => event.preventDefault());
+    input.addEventListener("focus", function () {
+        previousValue = getValue();
+    });
+    input.addEventListener("click", function () {
+        if (list.hidden) {
+            input.select();
+            showOptions();
+        }
+    });
+    input.addEventListener("input", () => showOptions(input.value));
+    input.addEventListener("blur", function () {
+        close();
+        if (!input.disabled) input.value = getValue();
+    });
+    input.form.addEventListener("reset", close);
+    formBody.addEventListener("scroll", positionList);
+    window.addEventListener("resize", positionList);
+    window.visualViewport?.addEventListener("resize", positionList);
+    window.visualViewport?.addEventListener("scroll", positionList);
+
+    input.addEventListener("keydown", function (event) {
+        if (event.isComposing) return;
+        if (event.key === "Escape" && !list.hidden) {
+            event.preventDefault();
+            event.stopPropagation();
+            input.value = previousValue;
+            close();
+        } else if (event.key === "Enter" && !list.hidden) {
+            event.preventDefault();
+            const value = getValue();
+            const option = options[activeIndex] || options.find(item => item.textContent === value);
+            if (option) selectOption(option);
+            else if (options.length === 1) selectOption(options[0]);
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            if (list.hidden) showOptions();
+            if (!options.length) return;
+            if (activeIndex >= 0) options[activeIndex].setAttribute("aria-selected", "false");
+            const step = event.key === "ArrowDown" ? 1 : -1;
+            if (activeIndex < 0 && step < 0) activeIndex = 0;
+            activeIndex = (activeIndex + step + options.length) % options.length;
+            const option = options[activeIndex];
+            option.setAttribute("aria-selected", "true");
+            input.setAttribute("aria-activedescendant", option.id);
+            option.scrollIntoView({ block: "nearest" });
+        }
+    });
+
+    return getValue;
+}
+
+// --- Amounts and loan balances ---
+// Work in centavos when comparing payments with balances.
+function toCents(value) {
+    return Math.round(Number(value) * 100);
+}
+
+function hasExtraDecimals(amount) {
+    // Ignore the tiny rounding errors that occur with decimal numbers in JavaScript.
+    return Math.abs(amount * 100 - toCents(amount)) > 0.000001;
+}
+
+function loanPaidCents(loanId, payments) {
+    return payments
+        .filter(payment => payment.LoanID === loanId)
+        .reduce((sum, payment) => sum + toCents(payment.Amount), 0);
+}
+
+function schedulePaidCents(scheduleId, payments) {
+    return payments
+        .filter(payment => payment.ScheduleID === scheduleId)
+        .reduce((sum, payment) => sum + toCents(payment.Amount), 0);
+}
+
+function loanRemainingCents(loan, payments) {
+    const paid = loanPaidCents(loan.LoanID, payments);
+    return Math.max(0, toCents(loan.OriginalAmount) - paid);
+}
+
+function scheduleRemainingCents(schedule, payments) {
+    const paid = schedulePaidCents(schedule.ScheduleID, payments);
+    return Math.max(0, toCents(schedule.AmountDue) - paid);
+}
+
+// Transfers move money between accounts and do not count as income or expenses.
+function getTransactionTotals(transactions) {
+    let income = 0;
+    let expenses = 0;
+    for (const transaction of transactions) {
+        const type = getTransactionType(transaction);
+        const amount = Number(transaction.Amount) || 0;
+        if (type === "income") income += amount;
+        if (type === "expenses") expenses += amount;
+    }
+    return { income, expenses };
+}
+
+// --- Table columns ---
+// Each label doubles as the column title on small screens.
 
 const TRANSACTION_COLUMNS = [
-    { key: "Date", label: "Date", className: "cell-date", format: formatDate },
-    { key: "Transaction", label: "Transaction Name", className: "cell-transaction" },
-    { key: "Category", label: "Category", className: "cell-category" },
-    { key: "PaymentSource", label: "Payment", className: "cell-source" },
-    { key: "Amount", label: "Amount", className: "cell-amount" },
-    { key: "Action", label: "Action", className: "cell-action" }
+    {
+        label: "Transaction Date",
+        className: "cell-date",
+        value: item => formatTransactionDate(item.created_at)
+    },
+    {
+        label: "Date of Transaction",
+        className: "cell-date",
+        value: item => formatTransactionDate(item.Date)
+    },
+    { label: "Transaction Name", className: "cell-transaction", value: getTransactionTitle },
+    { label: "Category", className: "cell-category", value: getTransactionCategory },
+    { label: "Payment", className: "cell-source", value: getTransactionPaymentSource },
+    { label: "Amount", className: "cell-amount", value: formatTransactionAmount },
+    { label: "Action", className: "cell-action" }
 ];
 
 const DASHBOARD_TRANSACTION_LIMIT = 5;
 const TRANSACTION_FETCH_PAGE_SIZE = 500;
 
-// -----------------------------------------------------
-// 6B. Formatting helpers
-// -----------------------------------------------------
+// --- Formatting helpers ---
 
 // 1500 -> "₱1,500.00"
-function formatPeso(value) {
-
-    if (value === null || value === "" || isNaN(Number(value))) return "";
-
+function formatPesoAmount(amount) {
     return new Intl.NumberFormat("en-PH", {
         style: "currency",
         currency: "PHP"
-    }).format(Number(value));
+    }).format(amount);
+}
 
+// Blank transaction values are displayed as empty cells.
+function formatPeso(value) {
+    if (value === null || value === "" || isNaN(Number(value))) return "";
+    return formatPesoAmount(Number(value));
 }
 
 // "2026-11-20" -> "Nov 20, 2026"
 function formatDate(value) {
-
     if (!value) return "";
 
     // Adding "T00:00:00" reads the date in local time (not UTC)
@@ -397,75 +602,128 @@ function formatDate(value) {
         day: "numeric",
         year: "numeric"
     }).format(date);
-
 }
 
+// Use the Philippine calendar day for saved timestamps. A form date has no time zone.
+const transactionDateFormat = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila" });
+const installmentMonthFormat = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" });
+
+function formatTransactionDate(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "" : transactionDateFormat.format(date);
+}
+
+// Older entries may have a transaction name but no Type column.
 function getTransactionType(transaction) {
     const type = String(transaction.Type || "").toLowerCase();
     if (type === "income" || type === "expenses" || type === "transfer") return type;
     const name = String(transaction.Transaction || "").toLowerCase();
     if (name === "bank transfer") return "transfer";
-    if (name === "expenses" || name === "loan" || name.startsWith("pay loan:") || name.startsWith("add loan:")) return "expenses";
+    if (
+        name === "expenses" ||
+        name === "loan" ||
+        name.startsWith("pay loan:") ||
+        name.startsWith("add loan:")
+    )
+        return "expenses";
     return "income";
 }
 
 function isLoanTransaction(transaction) {
-    const name = String(transaction.Transaction || "");
-    const purpose = String(transaction.Purpose || "");
     const category = String(transaction.Category || "").toLowerCase();
-    return Boolean(transaction.LoanID)
-        || /^(add loan|pay loan):/i.test(name)
-        || /^loan payment:/i.test(purpose)
-        || category === "add loan"
-        || category === "pay loan"
-        || name.toLowerCase() === "loan";
+    if (transaction.LoanID || category === "add loan" || category === "pay loan") return true;
+
+    // Only infer a loan from free text when an older row has no specific category.
+    if (category && category !== "expenses" && category !== "loan") return false;
+    const name = String(transaction.Transaction || "");
+    return (
+        /^(add loan|pay loan):/i.test(name) ||
+        /^loan payment:/i.test(transaction.Purpose) ||
+        name.toLowerCase() === "loan"
+    );
 }
 
+function isNewLoan(transaction) {
+    return /^add loan$/i.test(transaction.Category) || /^add loan:/i.test(transaction.Transaction);
+}
+
+function getLoanName(transaction) {
+    const name = String(transaction.Transaction || "").trim();
+    const title = name.match(/^(?:add loan|pay loan):\s*(.+)$/i);
+    const purpose = String(transaction.Purpose || "").match(/^loan payment:\s*(.+)$/i);
+    return (
+        transaction.Loan?.Name ||
+        transaction.ExpenseName ||
+        title?.[1] ||
+        purpose?.[1] ||
+        (/^(loan|expenses)$/i.test(name) ? "" : name)
+    );
+}
+
+function isPayroll(transaction) {
+    return (
+        getTransactionType(transaction) === "income" &&
+        (transaction.Transaction === "Payroll" ||
+            transaction.Category === "Payroll" ||
+            Boolean(transaction.Payroll))
+    );
+}
+
+// Build the same names for the transaction list, details, search and CSV.
 function getTransactionTitle(transaction) {
     const name = String(transaction.Transaction || "");
     const type = getTransactionType(transaction);
     if (type === "transfer") {
         const sender = String(transaction.Sender || "");
         const receiver = String(transaction.Reciever || "");
-        if (sender || receiver) return `${sender} → ${receiver}`;
+        if (sender && receiver) return `Transfer ${sender} to ${receiver}`;
+        return "Bank Transfer";
     }
     if (isLoanTransaction(transaction)) {
-        const expenseName = String(transaction.ExpenseName || "").trim();
-        const transactionLoanName = name.match(/^(?:add loan|pay loan):\s*(.+)$/i);
-        const purposeLoanName = String(transaction.Purpose || "").match(/^loan payment:\s*(.+)$/i);
-        const transactionName = name.toLowerCase() === "loan" || name.toLowerCase() === "expenses" ? "" : name;
-        const loanName = expenseName || (transactionLoanName && transactionLoanName[1].trim())
-            || (purposeLoanName && purposeLoanName[1].trim()) || transactionName;
-        return loanName || "Loan";
+        const loanName = getLoanName(transaction);
+        if (isNewLoan(transaction)) return loanName ? `Add ${loanName} new loan` : "Add new loan";
+
+        // The installment can be paid before or after its scheduled month.
+        const dueDate = transaction.Schedule?.DueDate;
+        const payment = loanName ? `Pay ${loanName}` : "Pay loan";
+        return dueDate ? `${payment} of ${installmentMonthFormat.format(new Date(dueDate))}` : payment;
     }
     if (type === "expenses") return transaction.Category || transaction.ExpenseName || name;
+    if (isPayroll(transaction)) {
+        return transaction.Payroll ? `${transaction.Payroll} payroll of the month` : "Payroll";
+    }
     if (transaction.Type) return name;
     return name || transaction.Purpose || "Transaction";
 }
 
 function getTransactionCategory(transaction) {
     const type = getTransactionType(transaction);
-    if (isLoanTransaction(transaction)) return "Loan";
     if (type === "transfer") return "Bank Transfer";
-    if (type === "expenses") return "Daily Expenses";
+    if (isLoanTransaction(transaction)) return "Loan";
+    if (type === "expenses") return "Expenses";
+    if (isPayroll(transaction)) return "Income";
     if (transaction.Category) return transaction.Category;
     return transaction.Transaction === "Daily Allowance" ? "Daily Allowance" : "Payroll";
 }
 
+// The database uses the spelling "Reciever" for the receiving account.
 function getTransactionPaymentSource(transaction, accounts) {
-    if (isLoanTransaction(transaction)) return transaction.Reciever || "—";
-    if (getTransactionType(transaction) === "transfer") return transaction.Sender || "—";
-    if (transaction.BankAccountID && accounts.has(transaction.BankAccountID)) {
-        return accounts.get(transaction.BankAccountID);
+    const account = accounts.get(transaction.BankAccountID);
+    if (isLoanTransaction(transaction) && isNewLoan(transaction)) return getLoanName(transaction) || "—";
+    if (isPayroll(transaction)) return transaction.Reciever || account || transaction.PaymentSource || "—";
+    if (getTransactionType(transaction) === "income" && !isLoanTransaction(transaction)) {
+        return account || transaction.PaymentSource || transaction.Reciever || "—";
     }
-    return transaction.PaymentSource || "Cash";
+    return transaction.Sender || account || transaction.PaymentSource || "—";
 }
 
 function formatTransactionAmount(transaction) {
-    const type = getTransactionType(transaction);
-    const indicator = type === "income" ? "+" : type === "expenses" ? "-" : "";
-    return `${indicator}${formatPeso(Math.abs(Number(transaction.Amount) || 0))}`;
+    return formatPeso(Math.abs(Number(transaction.Amount) || 0));
 }
+
+// --- Transaction details dialog ---
+let transactionDetailsButton = null;
 
 function showTransactionDetails(transaction, accounts) {
     const modal = document.getElementById("transactionDetailsModal");
@@ -473,32 +731,18 @@ function showTransactionDetails(transaction, accounts) {
     if (!modal || !target) return;
 
     target.replaceChildren();
-    const details = {
-        Date: formatDate(transaction.Date),
-        "Transaction Name": getTransactionTitle(transaction),
-        Category: getTransactionCategory(transaction),
-        Type: getTransactionType(transaction) === "income" ? "Income"
-            : getTransactionType(transaction) === "expenses" ? "Expenses" : "Transfer",
-        Payment: getTransactionPaymentSource(transaction, accounts),
-        Amount: formatTransactionAmount(transaction),
-        Sender: transaction.Sender,
-        Receiver: transaction.Reciever,
-        Purpose: transaction.Purpose,
-        Notes: transaction.Notes
-    };
-    Object.entries(details).forEach(([label, value]) => {
-        if (!value) return;
+    for (const column of TRANSACTION_COLUMNS) {
+        if (!column.value) continue;
         const detailRow = document.createElement("div");
         detailRow.className = "transaction-detail-row";
-        const heading = document.createElement("strong");
-        const content = document.createElement("span");
-        heading.textContent = label;
-        content.textContent = String(value);
+        const heading = createTextElement("strong", column.label);
+        const content = createTextElement("span", column.value(transaction, accounts));
         detailRow.append(heading, content);
         target.appendChild(detailRow);
-    });
-    modal.hidden = false;
-    document.body.classList.add("no-scroll");
+    }
+    showDialog(modal);
+    target.scrollTop = 0;
+    document.getElementById("closeTransactionDetails").focus();
 }
 
 function createTransactionActionButton(transaction, accounts) {
@@ -506,34 +750,57 @@ function createTransactionActionButton(transaction, accounts) {
     button.type = "button";
     button.className = "transaction-view-button";
     button.textContent = "View details";
-    button.addEventListener("click", () => showTransactionDetails(transaction, accounts));
+    button.addEventListener("click", () => {
+        transactionDetailsButton = button;
+        showTransactionDetails(transaction, accounts);
+    });
     return button;
 }
 
 function setupTransactionDetailsModal() {
+    const modal = document.getElementById("transactionDetailsModal");
+    if (!modal) return;
+
+    function closeDetails() {
+        closeDialog(modal, transactionDetailsButton);
+        transactionDetailsButton = null;
+    }
+
     ["closeTransactionDetails", "dismissTransactionDetails"].forEach(id => {
         const button = document.getElementById(id);
-        if (button) button.addEventListener("click", () => {
-            document.getElementById("transactionDetailsModal").hidden = true;
-            document.body.classList.remove("no-scroll");
-        });
+        if (button) button.addEventListener("click", closeDetails);
+    });
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !modal.hidden) closeDetails();
     });
 }
 
-// Today's date as "YYYY-MM-DD" in local time
-// (toISOString() uses UTC, which can be a day behind in the Philippines)
-function getTodayDate() {
-
-    const today = new Date();
-
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, "0");
-    const day = String(today.getDate()).padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
-
+// Use the local calendar day for HTML date inputs.
+function localDateKey(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return [year, month, day].join("-");
 }
 
+function getTodayDate() {
+    return localDateKey(new Date());
+}
+
+// Check the calendar date only. Each form decides whether to allow future dates.
+function isValidDateInput(value) {
+    const parts = value.split("-").map(Number);
+    if (parts.length !== 3 || !parts.every(Number.isInteger)) return false;
+
+    const [year, month, day] = parts;
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (!Number.isFinite(date.getTime())) return false;
+
+    // JavaScript can roll an impossible date into the next month.
+    return date.toISOString().slice(0, 10) === value;
+}
+
+// Give each new submission an ID so retries can reuse the same operation.
 function createOperationId() {
     if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
     const bytes = new Uint8Array(16);
@@ -546,61 +813,46 @@ function createOperationId() {
     }).join("");
 }
 
-// -----------------------------------------------------
-// 6C. Load transactions into the table
-// -----------------------------------------------------
+// --- Load transactions into the table ---
 
 // Shows one row with a message, like "No transactions yet."
 function showTableMessage(tableBody, text) {
-
-    tableBody.innerHTML = `
-        <tr>
-            <td colspan="${TRANSACTION_COLUMNS.length}" class="empty-state">${text}</td>
-        </tr>
-    `;
-
+    tableBody.replaceChildren();
+    const row = tableBody.insertRow();
+    const cell = row.insertCell();
+    cell.colSpan = TRANSACTION_COLUMNS.length;
+    cell.className = "empty-state";
+    cell.textContent = text;
 }
 
 function renderTransactionRows(tableBody, transactions, accounts, emptyMessage) {
-    tableBody.replaceChildren();
-
     if (transactions.length === 0) {
-        const row = tableBody.insertRow();
-        const cell = row.insertCell();
-        cell.colSpan = TRANSACTION_COLUMNS.length;
-        cell.className = "empty-state";
-        cell.textContent = emptyMessage;
+        showTableMessage(tableBody, emptyMessage);
         return;
     }
 
+    tableBody.replaceChildren();
+
     transactions.forEach(transaction => {
         const row = tableBody.insertRow();
-        const values = [
-            formatDate(transaction.Date),
-            getTransactionTitle(transaction),
-            getTransactionCategory(transaction),
-            getTransactionPaymentSource(transaction, accounts),
-            formatTransactionAmount(transaction)
-        ];
-
-        values.forEach((value, index) => {
+        for (const column of TRANSACTION_COLUMNS) {
             const cell = row.insertCell();
-            cell.className = TRANSACTION_COLUMNS[index].className;
-            cell.dataset.label = TRANSACTION_COLUMNS[index].label;
-            cell.textContent = value;
-            if (index === 4) cell.classList.add(`transaction-${getTransactionType(transaction)}`);
-        });
-
-        const actionCell = row.insertCell();
-        actionCell.className = TRANSACTION_COLUMNS[5].className;
-        actionCell.dataset.label = TRANSACTION_COLUMNS[5].label;
-        actionCell.appendChild(createTransactionActionButton(transaction, accounts));
+            cell.className = column.className;
+            cell.dataset.label = column.label;
+            if (!column.value) {
+                cell.appendChild(createTransactionActionButton(transaction, accounts));
+                continue;
+            }
+            cell.textContent = column.value(transaction, accounts);
+            if (column.label === "Amount") {
+                cell.classList.add(`transaction-${getTransactionType(transaction)}`);
+            }
+        }
     });
 }
 
 // Updates "Total records" and the text under "Recent transactions"
 function updateRecordCount(count) {
-
     const totalRecords = document.getElementById("totalRecords");
     const recordSummary = document.getElementById("recordSummary");
 
@@ -610,16 +862,18 @@ function updateRecordCount(count) {
         recordSummary.textContent =
             count === 1 ? "1 transaction recorded" : `${count} transactions recorded`;
     }
-
 }
 
+// Sort by the exact time saved before pagination, even for backdated entries.
 async function loadTransactionHistory(userId) {
-    const fetchPage = offset => db.from("Transactions").select("*")
-        .eq("UserID", userId)
-        .order("Date", { ascending: false })
-        .order("created_at", { ascending: false })
-        .order("TransactionID", { ascending: false })
-        .range(offset, offset + TRANSACTION_FETCH_PAGE_SIZE - 1);
+    const fetchPage = offset =>
+        db
+            .from("Transactions")
+            .select("*,Loan:Loans(Name),Schedule:LoanPaymentSchedules(DueDate)")
+            .eq("UserID", userId)
+            .order("created_at", { ascending: false, nullsFirst: false })
+            .order("TransactionID", { ascending: false })
+            .range(offset, offset + TRANSACTION_FETCH_PAGE_SIZE - 1);
     const [transactionResult, accountResult] = await Promise.all([
         fetchPage(0),
         db.from("BankAccounts").select("BankAccountID,Name").eq("UserID", userId)
@@ -629,6 +883,8 @@ async function loadTransactionHistory(userId) {
 
     const transactions = transactionResult.data || [];
     let batchSize = transactions.length;
+
+    // A full batch may mean there is another page of records.
     while (batchSize === TRANSACTION_FETCH_PAGE_SIZE) {
         const { data, error } = await fetchPage(transactions.length);
         if (error) throw error;
@@ -645,20 +901,10 @@ async function loadTransactionHistory(userId) {
 
 // userId = the logged-in user's id (only their own records are shown)
 async function loadTransactions(tableBody, userId) {
-
     const { transactions: data, accounts } = await loadTransactionHistory(userId);
 
     updateRecordCount(data.length);
-    const income = data.reduce(function (total, transaction) {
-        return total + (getTransactionType(transaction) === "income"
-            ? Number(transaction.Amount) || 0
-            : 0);
-    }, 0);
-    const expenses = data.reduce(function (total, transaction) {
-        return total + (getTransactionType(transaction) === "expenses"
-            ? Number(transaction.Amount) || 0
-            : 0);
-    }, 0);
+    const { income, expenses } = getTransactionTotals(data);
     const totalIncome = document.getElementById("totalIncome");
     const totalExpenses = document.getElementById("totalExpenses");
     const totalNetCashFlow = document.getElementById("totalNetCashFlow");
@@ -670,17 +916,16 @@ async function loadTransactions(tableBody, userId) {
         tableBody,
         data.slice(0, DASHBOARD_TRANSACTION_LIMIT),
         accounts,
-        "No transactions yet. Click \"Add transaction\" to record your first one."
+        'No transactions yet. Click "Add transaction" to record your first one.'
     );
-
 }
 
+// The balance comes from bank accounts, independent of transaction filters.
 async function loadDashboardBalance(userId) {
     const totalBalance = document.getElementById("totalBalance");
     if (!totalBalance) return;
 
-    const { data: accounts, error } = await db.from("BankAccounts")
-        .select("Balance").eq("UserID", userId);
+    const { data: accounts, error } = await db.from("BankAccounts").select("Balance").eq("UserID", userId);
     if (error) throw error;
 
     const balance = accounts.reduce(function (sum, account) {
@@ -689,17 +934,13 @@ async function loadDashboardBalance(userId) {
     totalBalance.textContent = formatPeso(balance);
 }
 
-// -----------------------------------------------------
-// 6D. User info (welcome message, avatar, today's date)
-// -----------------------------------------------------
-
+// --- User info (welcome message, avatar, today's date) ---
 function showUserInfo(user) {
-
     const welcomeTitle = document.getElementById("welcomeTitle");
     const userAvatar = document.getElementById("userAvatar");
     const todayLabel = document.getElementById("todayLabel");
 
-    // Saved during sign up (see section 4D, STEP 4)
+    // Saved as user metadata in CreateAccountJS.js.
     const firstName = user.user_metadata?.firstName;
 
     if (welcomeTitle && firstName) {
@@ -717,15 +958,10 @@ function showUserInfo(user) {
             day: "numeric"
         }).format(new Date());
     }
-
 }
 
-// -----------------------------------------------------
-// 6E. Sidebar (slide-in menu on tablets and phones)
-// -----------------------------------------------------
-
+// --- Sidebar (slide-in menu on tablets and phones) ---
 function setupSidebar() {
-
     const sidebar = document.getElementById("sidebar");
     const openButton = document.getElementById("openSidebar");
     const closeButton = document.getElementById("closeSidebar");
@@ -776,21 +1012,15 @@ function setupSidebar() {
     desktopScreen.addEventListener("change", function (event) {
         if (event.matches) closeSidebar();
     });
-
 }
 
-// -----------------------------------------------------
-// 6F. Log out
-// -----------------------------------------------------
-
+// --- Log out ---
 function setupLogout() {
-
     const logoutButton = document.getElementById("logoutButton");
 
     if (!logoutButton) return;
 
     logoutButton.addEventListener("click", async function () {
-
         const { error } = await db.auth.signOut();
 
         if (error) {
@@ -800,50 +1030,39 @@ function setupLogout() {
         }
 
         window.location.replace("../Login/Login.html");
-
     });
-
 }
 
-// -----------------------------------------------------
-// 6G. Add transaction modal
-// -----------------------------------------------------
+// --- Transfer validation and save errors ---
 
 // Checks the transaction form.
 // Returns { fieldId, title, message } or null.
 function validateTransaction(transaction) {
-
     const requiredFields = [
-        { fieldId: "transactionDate", value: transaction.date,     name: "date" },
-        { fieldId: "sender",          value: transaction.sender,   name: "sender" },
-        { fieldId: "receiver",        value: transaction.receiver, name: "receiver" },
-        { fieldId: "amount",          value: transaction.amount,   name: "amount" },
-        { fieldId: "transactionType", value: transaction.type,     name: "transaction type" },
-        { fieldId: "purpose",         value: transaction.purpose,  name: "purpose" }
+        { fieldId: "transactionDate", value: transaction.date, name: "date" },
+        { fieldId: "sender", value: transaction.sender, name: "sender" },
+        { fieldId: "receiver", value: transaction.receiver, name: "receiver" },
+        { fieldId: "amount", value: transaction.amount, name: "amount" },
+        { fieldId: "transactionType", value: transaction.type, name: "transaction type" },
+        { fieldId: "purpose", value: transaction.purpose, name: "purpose" }
     ];
 
     for (const field of requiredFields) {
-
         if (!field.value) {
-
             return {
                 fieldId: field.fieldId,
                 title: "Missing information",
                 message: `Please enter the ${field.name}.`
             };
-
         }
-
     }
 
     if (Number(transaction.amount) <= 0) {
-
         return {
             fieldId: "amount",
             title: "Invalid amount",
             message: "Enter an amount greater than ₱0.00."
         };
-
     }
 
     if (transaction.sender === transaction.receiver) {
@@ -855,33 +1074,46 @@ function validateTransaction(transaction) {
     }
 
     return null;
-
 }
 
 // Turns a database error into a clear message
 function getSaveProblem(error) {
-
     // 42501 = blocked by Row Level Security
     if (error?.code === "42501") {
-
         return {
             fieldId: null,
             title: "Not allowed to save",
-            message: "Your account cannot record transactions yet. Apply the transaction migrations and check the Supabase RPC permissions."
+            message:
+                "Your account cannot record transactions yet. Apply the transaction migrations and check the Supabase RPC permissions."
         };
-
     }
 
-    return getCommonProblem(error) ?? {
-        fieldId: null,
-        title: "Transaction not saved",
-        message: error?.message || "Something went wrong. Try again."
-    };
-
+    return (
+        getCommonProblem(error) ?? {
+            fieldId: null,
+            title: "Transaction not saved",
+            message: error?.message || "Something went wrong. Try again."
+        }
+    );
 }
 
-function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
+// Check again before saving, since a session can expire while a form is open.
+async function confirmTransactionSession(userId) {
+    const { data, error } = await db.auth.getUser();
+    if (!error && data.user && data.user.id === userId) return true;
 
+    await showMessage(
+        "warning",
+        "Session expired",
+        "Your login session has ended. Log in again to continue."
+    );
+    window.location.replace("../Login/Login.html");
+    return false;
+}
+
+// --- Dashboard and Transactions | Add transaction forms ---
+function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
+    // Bank transfer controls
     const modal = document.getElementById("transactionModal");
     const form = document.getElementById("transactionForm");
     const openButton = document.getElementById("addTransactionBtn");
@@ -891,17 +1123,24 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
     const dateInput = document.getElementById("transactionDate");
     const todayToggle = document.getElementById("todayDateToggle");
     const dateHint = document.getElementById("dateHint");
+
+    // Transaction type and account choices
     const typeModal = document.getElementById("transactionTypeModal");
     const typeForm = document.getElementById("transactionTypeForm");
     const typeChoice = document.getElementById("transactionTypeChoice");
     const transactionType = document.getElementById("transactionType");
     const senderSelect = document.getElementById("sender");
     const receiverSelect = document.getElementById("receiver");
+
+    // Payroll controls
     const payrollModal = document.getElementById("payrollModal");
     const payrollForm = document.getElementById("payrollForm");
     const payrollBank = document.getElementById("payrollBank");
+    const payrollCutoff = document.getElementById("payrollCutoff");
     const payrollAmount = document.getElementById("payrollAmount");
     const payrollSaveButton = document.getElementById("savePayroll");
+
+    // Expense controls
     const expensesModal = document.getElementById("expensesModal");
     const expensesForm = document.getElementById("expensesForm");
     const expenseAmount = document.getElementById("expenseAmount");
@@ -916,14 +1155,71 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
     const expenseNotes = document.getElementById("expenseNotes");
     const expenseSaveButton = document.getElementById("saveExpenses");
 
-    if (!modal || !form || !openButton || !closeButton || !cancelButton || !saveButton || !dateInput || !todayToggle || !dateHint
-        || !typeModal || !typeForm || !typeChoice || !transactionType || !senderSelect || !receiverSelect
-        || !payrollModal || !payrollForm || !payrollBank || !payrollAmount || !payrollSaveButton
-        || !expensesModal || !expensesForm || !expenseAmount || !expenseDate || !dailyExpensesToggle
-        || !expenseCategory || !expenseCategoryDefinition || !expenseName || !expensePaymentSourceToggle
-        || !expenseBankGroup || !expenseBank || !expenseNotes || !expenseSaveButton
-        || typeof openLoanPayment !== "function") return;
+    // Skip the setup if any required field or button is missing.
+    const transferControls = [
+        modal,
+        form,
+        openButton,
+        closeButton,
+        cancelButton,
+        saveButton,
+        dateInput,
+        todayToggle,
+        dateHint
+    ];
+    const typeControls = [typeModal, typeForm, typeChoice, transactionType, senderSelect, receiverSelect];
+    const payrollControls = [
+        payrollModal,
+        payrollForm,
+        payrollBank,
+        payrollCutoff,
+        payrollAmount,
+        payrollSaveButton
+    ];
+    const expenseControls = [
+        expensesModal,
+        expensesForm,
+        expenseAmount,
+        expenseDate,
+        dailyExpensesToggle,
+        expenseCategory,
+        expenseCategoryDefinition,
+        expenseName,
+        expensePaymentSourceToggle,
+        expenseBankGroup,
+        expenseBank,
+        expenseNotes,
+        expenseSaveButton
+    ];
 
+    for (const group of [transferControls, typeControls, payrollControls, expenseControls]) {
+        if (group.includes(null)) return;
+    }
+    if (typeof openLoanPayment !== "function") return;
+
+    const getPayrollCutoff = setupSearchableDropdown(payrollCutoff, [
+        { label: "Payroll cutoff", items: ["1st", "2nd"] }
+    ]);
+    const getExpenseCategory = setupSearchableDropdown(expenseCategory, [
+        {
+            label: "Expense Categories",
+            items: [
+                "Food and Drinks",
+                "Transportation",
+                "Loads & Internet",
+                "Groceries & Shopping",
+                "Health & Medical",
+                "Housing",
+                "Education",
+                "Family & Support",
+                "Travel & Vacation",
+                "Electronic & Gadgets",
+                "Others"
+            ]
+        }
+    ]);
+
+    // Each form keeps its own account options and retry ID.
     let transferAccounts = [];
     let payrollAccounts = [];
     let expenseAccounts = [];
@@ -931,6 +1227,7 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
     let payrollOperationId = "";
     let expenseOperationId = "";
 
+    // Transactions supplies its own refresh function. Dashboard uses the default below.
     async function refreshAfterSave() {
         if (typeof afterSave === "function") return afterSave();
         const refreshes = [loadTransactions(tableBody, userId)];
@@ -938,9 +1235,13 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
         return Promise.all(refreshes);
     }
 
+    // Bank and e-wallet dropdowns
     async function getRegisteredAccounts() {
-        const { data: accounts, error } = await db.from("BankAccounts")
-            .select("BankAccountID,Name").eq("UserID", userId).order("Name");
+        const { data: accounts, error } = await db
+            .from("BankAccounts")
+            .select("BankAccountID,Name")
+            .eq("UserID", userId)
+            .order("Name");
         if (error) throw error;
         return accounts || [];
     }
@@ -973,25 +1274,11 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
         select.disabled = true;
     }
 
-    // "Today" switch: ON = today's date, OFF = pick a date
     function updateDateField() {
-
-        if (todayToggle.checked) {
-
-            dateInput.value = getTodayDate();
-            dateInput.disabled = true;
-            dateHint.textContent = "Using today's date.";
-
-        } else {
-
-            dateInput.disabled = false;
-            dateHint.textContent = "Pick the date of the transaction.";
-            dateInput.focus();
-
-        }
-
+        updateDateInput(todayToggle, dateInput, dateHint, "Pick the date of the transaction.");
     }
 
+    // Transfer form and date selection
     async function openBankTransfer() {
         form.reset();
         transferOperationId = createOperationId();
@@ -1001,8 +1288,7 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
         setBankSelectLoading(senderSelect);
         setBankSelectLoading(receiverSelect);
         updateDateField();
-        modal.hidden = false;
-        document.body.classList.add("no-scroll");
+        showDialog(modal);
         try {
             transferAccounts = await getRegisteredAccounts();
             populateBankSelect(senderSelect, transferAccounts, "Select a sender bank");
@@ -1015,22 +1301,20 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
     }
 
     function closeModal() {
-        modal.hidden = true;
-        document.body.classList.remove("no-scroll");
-        openButton.focus();
+        closeDialog(modal, openButton);
     }
 
+    // Payroll form
     async function openPayroll() {
         payrollForm.reset();
         payrollOperationId = createOperationId();
         document.getElementById("payrollDate").value = getTodayDate();
         setBankSelectLoading(payrollBank);
-        payrollModal.hidden = false;
-        document.body.classList.add("no-scroll");
+        showDialog(payrollModal);
         try {
             payrollAccounts = await getRegisteredAccounts();
             populateBankSelect(payrollBank, payrollAccounts, "Select a destination bank");
-            if (payrollAccounts.length) payrollAmount.focus();
+            if (payrollAccounts.length) payrollCutoff.focus();
             else payrollBank.focus();
         } catch (error) {
             logError("LOAD PAYROLL BANK OPTIONS", error);
@@ -1038,6 +1322,7 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
         }
     }
 
+    // Expense category, date and payment source
     function updateDailyExpensesMode() {
         const enabled = dailyExpensesToggle.checked;
         document.getElementById("dailyExpensesState").textContent = enabled ? "On" : "Off";
@@ -1057,7 +1342,9 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
 
     function updateExpensePaymentSource() {
         const enabled = expensePaymentSourceToggle.checked;
-        document.getElementById("expensePaymentSourceState").textContent = enabled ? "Bank / E-Wallet" : "Cash";
+        document.getElementById("expensePaymentSourceState").textContent = enabled
+            ? "Bank / E-Wallet"
+            : "Cash";
         expenseBankGroup.hidden = !enabled;
         expenseBank.required = enabled;
         expenseBank.disabled = !enabled || expenseAccounts.length === 0;
@@ -1071,8 +1358,7 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
         setBankSelectLoading(expenseBank);
         updateDailyExpensesMode();
         updateExpensePaymentSource();
-        expensesModal.hidden = false;
-        document.body.classList.add("no-scroll");
+        showDialog(expensesModal);
         try {
             expenseAccounts = await getRegisteredAccounts();
             populateBankSelect(expenseBank, expenseAccounts, "Select a bank or e-wallet");
@@ -1085,27 +1371,21 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
     }
 
     function closeExpenses() {
-        expensesModal.hidden = true;
-        document.body.classList.remove("no-scroll");
-        openButton.focus();
+        closeDialog(expensesModal, openButton);
     }
 
     function closePayroll() {
-        payrollModal.hidden = true;
-        document.body.classList.remove("no-scroll");
-        openButton.focus();
+        closeDialog(payrollModal, openButton);
     }
 
     function closeTypeModal() {
-        typeModal.hidden = true;
-        document.body.classList.remove("no-scroll");
-        openButton.focus();
+        closeDialog(typeModal, openButton);
     }
 
+    // Open the chooser and connect the dialog buttons.
     openButton.addEventListener("click", function () {
         typeForm.reset();
-        typeModal.hidden = false;
-        document.body.classList.add("no-scroll");
+        showDialog(typeModal);
         typeChoice.focus();
     });
     closeButton.addEventListener("click", closeModal);
@@ -1134,18 +1414,11 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
 
     // Escape key closes the modal (but not while a message box is open)
     document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape" && !modal.hidden && !isMessageOpen()) {
-            closeModal();
-        }
-        if (event.key === "Escape" && !typeModal.hidden && !isMessageOpen()) {
-            closeTypeModal();
-        }
-        if (event.key === "Escape" && !payrollModal.hidden && !isMessageOpen()) {
-            closePayroll();
-        }
-        if (event.key === "Escape" && !expensesModal.hidden && !isMessageOpen()) {
-            closeExpenses();
-        }
+        if (event.key !== "Escape" || isMessageOpen()) return;
+        if (!modal.hidden) closeModal();
+        if (!typeModal.hidden) closeTypeModal();
+        if (!payrollModal.hidden) closePayroll();
+        if (!expensesModal.hidden) closeExpenses();
     });
     document.getElementById("closePayrollModal").addEventListener("click", closePayroll);
     document.getElementById("cancelPayroll").addEventListener("click", closePayroll);
@@ -1154,22 +1427,24 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
     dailyExpensesToggle.addEventListener("change", updateDailyExpensesMode);
     expensePaymentSourceToggle.addEventListener("change", updateExpensePaymentSource);
 
-    // Save the transaction
-    form.addEventListener("submit", async function (event) {
-
+    // --- Bank transfer ---
+    async function saveTransfer(event) {
         event.preventDefault();
 
-        // STEP 1: Read the form
+        // Step 1. Read the form
         const transaction = {
             date: dateInput.value,
-            sender: transferAccounts.find(account => account.BankAccountID === senderSelect.value)?.Name || "",
-            receiver: transferAccounts.find(account => account.BankAccountID === receiverSelect.value)?.Name || "",
+            sender:
+                transferAccounts.find(account => account.BankAccountID === senderSelect.value)?.Name || "",
+            receiver:
+                transferAccounts.find(account => account.BankAccountID === receiverSelect.value)?.Name ||
+                "",
             amount: getValue("amount"),
             type: getValue("transactionType"),
             purpose: getValue("purpose")
         };
 
-        // STEP 2: Check the form
+        // Step 2. Check the form
         const problem = validateTransaction(transaction);
 
         if (problem) {
@@ -1180,25 +1455,12 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
         setButtonLoading(saveButton, true, "Saving...");
 
         try {
+            // Step 3. Make sure the user is still logged in
+            const sessionIsValid = await confirmTransactionSession(userId);
+            if (!sessionIsValid) return;
 
-            // STEP 3: Make sure the user is still logged in
-            const { data: userData, error: userError } = await db.auth.getUser();
-
-            if (userError || !userData.user || userData.user.id !== userId) {
-
-                await showMessage(
-                    "warning",
-                    "Session expired",
-                    "Your login session has ended. Log in again to continue."
-                );
-
-                window.location.replace("../Login/Login.html");
-                return;
-
-            }
-
-            // STEP 4: Save to Supabase
-            // (left side = column name in the database)
+            // Step 4. Save to Supabase
+            // Each p_ argument matches a parameter of the database function.
             const { error } = await db.rpc("record_bank_transfer", {
                 p_source_account_id: senderSelect.value,
                 p_destination_account_id: receiverSelect.value,
@@ -1210,78 +1472,93 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
 
             if (error) throw error;
 
-            // STEP 5: Close the modal and refresh the table
+            // Step 5. Close the modal and refresh the table
             setButtonLoading(saveButton, false);
             closeModal();
 
+            // Refresh in the background while the confirmation is visible.
             refreshAfterSave().catch(function (loadError) {
                 logError("REFRESH DASHBOARD", loadError);
             });
 
-            await showMessage("success", "Transaction saved", "Your transaction was added to your records.");
-
+            await showMessage(
+                "success",
+                "Transaction saved",
+                "Your transaction was added to your records."
+            );
         } catch (error) {
-
             logError("SAVE TRANSACTION", error);
 
             setButtonLoading(saveButton, false);
             await showFormProblem(getSaveProblem(error));
-
         }
+    }
 
-    });
-
-    payrollForm.addEventListener("submit", async function (event) {
+    // --- Payroll deposit ---
+    async function savePayroll(event) {
         event.preventDefault();
         const account = payrollAccounts.find(item => item.BankAccountID === payrollBank.value);
         const amount = Number(payrollAmount.value);
         const payrollDate = document.getElementById("payrollDate").value;
-        const dateParts = payrollDate.split("-").map(Number);
-        const parsedDate = dateParts.length === 3 && dateParts.every(Number.isInteger)
-            ? new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2]))
-            : null;
-        const validDate = parsedDate && Number.isFinite(parsedDate.getTime())
-            && parsedDate.toISOString().slice(0, 10) === payrollDate
-            && payrollDate <= getTodayDate();
+        const cutoff = getPayrollCutoff();
+        const validDate = isValidDateInput(payrollDate) && payrollDate <= getTodayDate();
         if (!account) {
-            await showFormProblem({
-                fieldId: "payrollBank",
-                title: "Bank required",
-                message: "Select a registered bank or e-wallet for this payroll deposit."
-            }, "warning");
+            await showFormProblem(
+                {
+                    fieldId: "payrollBank",
+                    title: "Bank required",
+                    message: "Select a registered bank or e-wallet for this payroll deposit."
+                },
+                "warning"
+            );
             return;
         }
         if (!validDate) {
-            await showFormProblem({
-                fieldId: "payrollDate",
-                title: "Invalid payroll date",
-                message: "Choose a valid payroll date that is today or earlier."
-            }, "warning");
+            await showFormProblem(
+                {
+                    fieldId: "payrollDate",
+                    title: "Invalid payroll date",
+                    message: "Choose a valid payroll date that is today or earlier."
+                },
+                "warning"
+            );
             return;
         }
-        const amountCents = Math.round(amount * 100);
-        if (!Number.isFinite(amount) || amountCents <= 0 || Math.abs(amount * 100 - amountCents) > 0.000001) {
-            await showFormProblem({
-                fieldId: "payrollAmount",
-                title: "Invalid amount",
-                message: "Enter an amount greater than zero with no more than two decimal places."
-            }, "warning");
+        const amountCents = toCents(amount);
+        if (!Number.isFinite(amount) || amountCents <= 0 || hasExtraDecimals(amount)) {
+            await showFormProblem(
+                {
+                    fieldId: "payrollAmount",
+                    title: "Invalid amount",
+                    message: "Enter an amount greater than zero with no more than two decimal places."
+                },
+                "warning"
+            );
+            return;
+        }
+
+        if (!cutoff) {
+            await showFormProblem(
+                {
+                    fieldId: "payrollCutoff",
+                    title: "Payroll cutoff required",
+                    message: "Select the 1st or 2nd cutoff for this deposit."
+                },
+                "warning"
+            );
             return;
         }
 
         setButtonLoading(payrollSaveButton, true, "Saving...");
         try {
-            const { data: userData, error: userError } = await db.auth.getUser();
-            if (userError || !userData.user || userData.user.id !== userId) {
-                await showMessage("warning", "Session expired", "Your login session has ended. Log in again to continue.");
-                window.location.replace("../Login/Login.html");
-                return;
-            }
+            const sessionIsValid = await confirmTransactionSession(userId);
+            if (!sessionIsValid) return;
 
             const { error } = await db.rpc("record_payroll_transaction", {
                 p_bank_account_id: account.BankAccountID,
                 p_amount: amount,
-                p_date: document.getElementById("payrollDate").value,
+                p_date: payrollDate,
+                p_payroll: cutoff,
                 p_operation_id: payrollOperationId
             });
             if (error) throw error;
@@ -1291,97 +1568,111 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
             refreshAfterSave().catch(function (loadError) {
                 logError("REFRESH DASHBOARD AFTER PAYROLL", loadError);
             });
-            await showMessage("success", "Payroll saved", "Your payroll deposit and account balance have been updated.");
+            await showMessage(
+                "success",
+                "Payroll saved",
+                "Your payroll deposit and account balance have been updated."
+            );
         } catch (error) {
             logError("SAVE PAYROLL", error);
             setButtonLoading(payrollSaveButton, false);
             await showFormProblem(getSaveProblem(error));
         }
-    });
+    }
 
-    expensesForm.addEventListener("submit", async function (event) {
+    // --- Cash or bank expense ---
+    async function saveExpense(event) {
         event.preventDefault();
 
-        const category = dailyExpensesToggle.checked ? "Daily Expenses" : expenseCategory.value.trim();
+        const category = dailyExpensesToggle.checked ? "Daily Expenses" : getExpenseCategory();
         const categoryDefinition = dailyExpensesToggle.checked
             ? "Daily Expenses"
             : expenseCategoryDefinition.value.trim();
-        const expenseDate = dailyExpensesToggle.checked ? getTodayDate() : document.getElementById("expenseDate").value;
+        const selectedDate = dailyExpensesToggle.checked ? getTodayDate() : expenseDate.value;
         const expenseTitle = expenseName.value.trim();
         const paymentSource = expensePaymentSourceToggle.checked ? "Bank / E-Wallet" : "Cash";
         const bankAccount = expensePaymentSourceToggle.checked
             ? expenseAccounts.find(account => account.BankAccountID === expenseBank.value)
             : null;
         const amount = Number(expenseAmount.value);
-        const amountCents = Math.round(amount * 100);
-        const dateParts = expenseDate.split("-").map(Number);
-        const parsedDate = dateParts.length === 3 && dateParts.every(Number.isInteger)
-            ? new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2]))
-            : null;
-        const dateIsValid = parsedDate && Number.isFinite(parsedDate.getTime())
-            && parsedDate.toISOString().slice(0, 10) === expenseDate;
+        const amountCents = toCents(amount);
+        const dateIsValid = isValidDateInput(selectedDate);
 
-        if (!Number.isFinite(amount) || amountCents <= 0 || Math.abs(amount * 100 - amountCents) > 0.000001) {
-            await showFormProblem({
-                fieldId: "expenseAmount",
-                title: "Invalid amount",
-                message: "Enter an amount greater than zero with no more than two decimal places."
-            }, "warning");
+        if (!Number.isFinite(amount) || amountCents <= 0 || hasExtraDecimals(amount)) {
+            await showFormProblem(
+                {
+                    fieldId: "expenseAmount",
+                    title: "Invalid amount",
+                    message: "Enter an amount greater than zero with no more than two decimal places."
+                },
+                "warning"
+            );
             return;
         }
         if (!category) {
-            await showFormProblem({
-                fieldId: "expenseCategory",
-                title: "Category required",
-                message: "Enter a category for this expense."
-            }, "warning");
+            await showFormProblem(
+                {
+                    fieldId: "expenseCategory",
+                    title: "Category required",
+                    message: "Select a category for this expense."
+                },
+                "warning"
+            );
             return;
         }
         if (!categoryDefinition) {
-            await showFormProblem({
-                fieldId: "expenseCategoryDefinition",
-                title: "Category definition required",
-                message: "Enter a definition for this expense category."
-            }, "warning");
+            await showFormProblem(
+                {
+                    fieldId: "expenseCategoryDefinition",
+                    title: "Category definition required",
+                    message: "Enter a definition for this expense category."
+                },
+                "warning"
+            );
             return;
         }
         if (!expenseTitle) {
-            await showFormProblem({
-                fieldId: "expenseName",
-                title: "Expense name required",
-                message: "Describe what this expense was for."
-            }, "warning");
+            await showFormProblem(
+                {
+                    fieldId: "expenseName",
+                    title: "Expense name required",
+                    message: "Describe what this expense was for."
+                },
+                "warning"
+            );
             return;
         }
         if (!dateIsValid) {
-            await showFormProblem({
-                fieldId: "expenseDate",
-                title: "Invalid date",
-                message: "Select a valid expense date."
-            }, "warning");
+            await showFormProblem(
+                {
+                    fieldId: "expenseDate",
+                    title: "Invalid date",
+                    message: "Select a valid expense date."
+                },
+                "warning"
+            );
             return;
         }
         if (expensePaymentSourceToggle.checked && !bankAccount) {
-            await showFormProblem({
-                fieldId: "expenseBank",
-                title: "Bank required",
-                message: "Select a registered bank or e-wallet for this expense."
-            }, "warning");
+            await showFormProblem(
+                {
+                    fieldId: "expenseBank",
+                    title: "Bank required",
+                    message: "Select a registered bank or e-wallet for this expense."
+                },
+                "warning"
+            );
             return;
         }
 
         setButtonLoading(expenseSaveButton, true, "Saving...");
         try {
-            const { data: userData, error: userError } = await db.auth.getUser();
-            if (userError || !userData.user || userData.user.id !== userId) {
-                await showMessage("warning", "Session expired", "Your login session has ended. Log in again to continue.");
-                window.location.replace("../Login/Login.html");
-                return;
-            }
+            const sessionIsValid = await confirmTransactionSession(userId);
+            if (!sessionIsValid) return;
 
             const { error } = await db.rpc("record_expense_transaction", {
                 p_amount: amountCents / 100,
-                p_date: expenseDate,
+                p_date: selectedDate,
                 p_category: category,
                 p_category_definition: categoryDefinition,
                 p_expense_name: expenseTitle,
@@ -1394,6 +1685,8 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
 
             setButtonLoading(expenseSaveButton, false);
             closeExpenses();
+
+            // Wait for the refresh so the message can report a refresh failure.
             let refreshed = true;
             try {
                 await refreshAfterSave();
@@ -1401,20 +1694,28 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
                 refreshed = false;
                 logError("REFRESH DASHBOARD AFTER EXPENSE", refreshError);
             }
-            await showMessage("success", "Expense saved", refreshed
-                ? "Your expense and payment source have been recorded."
-                : "Your expense was saved, but the dashboard could not refresh. Refresh the page to reload it.");
+            await showMessage(
+                "success",
+                "Expense saved",
+                refreshed
+                    ? "Your expense and payment source have been recorded."
+                    : "Your expense was saved, but the dashboard could not refresh. Refresh the page to reload it."
+            );
         } catch (error) {
             logError("SAVE EXPENSE", error);
             setButtonLoading(expenseSaveButton, false);
             await showFormProblem(getSaveProblem(error));
         }
-    });
+    }
 
+    // Each form validates its own fields before saving.
+    form.addEventListener("submit", saveTransfer);
+    payrollForm.addEventListener("submit", savePayroll);
+    expensesForm.addEventListener("submit", saveExpense);
 }
 
+// --- Loan payments on Dashboard, Transactions and Loans ---
 function setupLoanPaymentModal(userId, afterPayment) {
-
     const modal = document.getElementById("loanPaymentModal");
     const form = document.getElementById("loanPaymentForm");
     if (!modal || !form) return { open: function () {} };
@@ -1438,31 +1739,12 @@ function setupLoanPaymentModal(userId, afterPayment) {
     let accounts = [];
     let paymentOperationId = "";
 
-    function cents(value) {
-        return Math.round(Number(value) * 100);
-    }
-
-    function paymentTotal(loanId) {
-        return payments.filter(payment => payment.LoanID === loanId)
-            .reduce((sum, payment) => sum + cents(payment.Amount), 0);
-    }
-
-    function loanRemainingCents(loan) {
-        return Math.max(0, cents(loan.OriginalAmount) - paymentTotal(loan.LoanID));
-    }
-
-    function schedulePaidCents(scheduleId) {
-        return payments.filter(payment => payment.ScheduleID === scheduleId)
-            .reduce((sum, payment) => sum + cents(payment.Amount), 0);
-    }
-
-    function scheduleRemainingCents(schedule) {
-        return Math.max(0, cents(schedule.AmountDue) - schedulePaidCents(schedule.ScheduleID));
-    }
-
+    // For older loans, check for a schedule when the monthly flag is missing.
     function hasMonthlySchedule(loan) {
-        return loan.MonthlyRequired === true
-            || (loan.MonthlyRequired == null && schedules.some(schedule => schedule.LoanID === loan.LoanID));
+        return (
+            loan.MonthlyRequired === true ||
+            (loan.MonthlyRequired == null && schedules.some(schedule => schedule.LoanID === loan.LoanID))
+        );
     }
 
     function selectedLoan() {
@@ -1474,17 +1756,10 @@ function setupLoanPaymentModal(userId, afterPayment) {
     }
 
     function updatePaymentDate() {
-        if (todayToggle.checked) {
-            dateInput.value = getTodayDate();
-            dateInput.disabled = true;
-            dateHint.textContent = "Using today's date.";
-        } else {
-            dateInput.disabled = false;
-            dateHint.textContent = "Pick the actual date of this payment.";
-            dateInput.focus();
-        }
+        updateDateInput(todayToggle, dateInput, dateHint, "Pick the actual date of this payment.");
     }
 
+    // Account and loan options
     function populateAccounts() {
         accountSelect.replaceChildren();
         const placeholder = document.createElement("option");
@@ -1510,11 +1785,12 @@ function setupLoanPaymentModal(userId, afterPayment) {
             const option = document.createElement("option");
             option.value = loan.LoanID;
             const monthlyAmount = Number(loan.MonthlyAmount);
-            const monthlyText = Number.isFinite(monthlyAmount) && monthlyAmount > 0
-                ? `${formatPeso(monthlyAmount)}/month`
-                : "No fixed monthly amount";
+            const monthlyText =
+                Number.isFinite(monthlyAmount) && monthlyAmount > 0
+                    ? `${formatPeso(monthlyAmount)}/month`
+                    : "No fixed monthly amount";
             option.textContent = `${loan.Name} – ${monthlyText}`;
-            option.disabled = loan.Status !== "active" || loanRemainingCents(loan) <= 0;
+            option.disabled = loan.Status !== "active" || loanRemainingCents(loan, payments) <= 0;
             loanSelect.appendChild(option);
         });
         loanSelect.disabled = loans.length === 0;
@@ -1523,37 +1799,50 @@ function setupLoanPaymentModal(userId, afterPayment) {
         }
     }
 
+    // Select the requested installment or the earliest one with an unpaid balance.
     function populateMonths(loan, requestedScheduleId) {
         monthSelect.replaceChildren();
         const placeholder = document.createElement("option");
         placeholder.value = "";
         placeholder.textContent = "Select a month";
         monthSelect.appendChild(placeholder);
-        const loanSchedules = schedules.filter(schedule => schedule.LoanID === loan.LoanID)
+        const loanSchedules = schedules
+            .filter(schedule => schedule.LoanID === loan.LoanID)
             .sort((a, b) => a.DueDate.localeCompare(b.DueDate));
         loanSchedules.forEach(schedule => {
-            const remaining = scheduleRemainingCents(schedule);
+            const remaining = scheduleRemainingCents(schedule, payments);
             const option = document.createElement("option");
             option.value = schedule.ScheduleID;
             const dueDate = new Date(`${schedule.DueDate}T00:00:00`);
-            const label = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric" }).format(dueDate);
+            const label = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric" }).format(
+                dueDate
+            );
             option.textContent = `${label} – due ${formatDate(schedule.DueDate)} – remaining ${formatPeso(remaining / 100)}${remaining === 0 ? " (Paid)" : ""}`;
             option.disabled = remaining === 0;
             monthSelect.appendChild(option);
         });
 
-        if (requestedScheduleId && loanSchedules.some(schedule => schedule.ScheduleID === requestedScheduleId
-            && scheduleRemainingCents(schedule) > 0)) {
+        if (
+            requestedScheduleId &&
+            loanSchedules.some(
+                schedule =>
+                    schedule.ScheduleID === requestedScheduleId &&
+                    scheduleRemainingCents(schedule, payments) > 0
+            )
+        ) {
             monthSelect.value = requestedScheduleId;
         } else {
-            const firstAvailable = loanSchedules.find(schedule => scheduleRemainingCents(schedule) > 0);
+            const firstAvailable = loanSchedules.find(
+                schedule => scheduleRemainingCents(schedule, payments) > 0
+            );
             if (firstAvailable) monthSelect.value = firstAvailable.ScheduleID;
         }
     }
 
+    // Update manual and automatic amounts when the selected loan or month changes.
     function updatePaymentFields() {
         const loan = selectedLoan();
-        const remainingLoan = loan ? loanRemainingCents(loan) : 0;
+        const remainingLoan = loan ? loanRemainingCents(loan, payments) : 0;
         balanceInput.value = loan ? formatPeso(remainingLoan / 100) : "";
         adjustmentInput.value = formatPeso(0);
 
@@ -1584,7 +1873,7 @@ function setupLoanPaymentModal(userId, afterPayment) {
         }
 
         const schedule = selectedSchedule();
-        const remainingInstallment = schedule ? scheduleRemainingCents(schedule) : 0;
+        const remainingInstallment = schedule ? scheduleRemainingCents(schedule, payments) : 0;
         autoToggle.disabled = !schedule;
         amountInput.readOnly = autoToggle.checked;
         if (autoToggle.checked && schedule) {
@@ -1600,14 +1889,30 @@ function setupLoanPaymentModal(userId, afterPayment) {
             : "Select an unpaid payment month.";
     }
 
+    // Load the balances and schedules together before enabling payment.
     async function loadPaymentData() {
         const results = await Promise.all([
-            db.from("Loans").select("LoanID,Name,Vendor,OriginalAmount,MonthlyAmount,DateOfLoan,DueDay,DurationMonths,MonthlyRequired,Status").eq("UserID", userId),
-            db.from("LoanPaymentSchedules").select("ScheduleID,LoanID,PeriodNumber,DueDate,AmountDue").eq("UserID", userId),
-            db.from("LoanPayments").select("PaymentID,LoanID,ScheduleID,BankAccountID,Amount,PaymentDate,MonthOfPayment,Adjustment").eq("UserID", userId),
+            db
+                .from("Loans")
+                .select(
+                    "LoanID,Name,Vendor,OriginalAmount,MonthlyAmount,DateOfLoan,DueDay,DurationMonths,MonthlyRequired,Status"
+                )
+                .eq("UserID", userId),
+            db
+                .from("LoanPaymentSchedules")
+                .select("ScheduleID,LoanID,PeriodNumber,DueDate,AmountDue")
+                .eq("UserID", userId),
+            db
+                .from("LoanPayments")
+                .select(
+                    "PaymentID,LoanID,ScheduleID,BankAccountID,Amount,PaymentDate,MonthOfPayment,Adjustment"
+                )
+                .eq("UserID", userId),
             db.from("BankAccounts").select("BankAccountID,Name,Balance").eq("UserID", userId).order("Name")
         ]);
-        for (const result of results) if (result.error) throw result.error;
+        for (const result of results) {
+            if (result.error) throw result.error;
+        }
         loans = results[0].data || [];
         schedules = results[1].data || [];
         payments = results[2].data || [];
@@ -1618,12 +1923,12 @@ function setupLoanPaymentModal(userId, afterPayment) {
     }
 
     function close() {
-        modal.hidden = true;
-        document.body.classList.remove("no-scroll");
-        const focusTarget = document.getElementById("addTransactionBtn") || document.getElementById("addLoanButton");
-        if (focusTarget) focusTarget.focus();
+        const focusTarget =
+            document.getElementById("addTransactionBtn") || document.getElementById("addLoanButton");
+        closeDialog(modal, focusTarget);
     }
 
+    // Start a new payment and preselect any loan supplied by the Loans page.
     async function open(loanId, scheduleId) {
         form.reset();
         paymentOperationId = createOperationId();
@@ -1632,8 +1937,7 @@ function setupLoanPaymentModal(userId, afterPayment) {
         dateInput.disabled = true;
         updatePaymentDate();
         monthGroup.hidden = false;
-        modal.hidden = false;
-        document.body.classList.add("no-scroll");
+        showDialog(modal);
         submitButton.disabled = true;
         try {
             await loadPaymentData();
@@ -1648,10 +1952,15 @@ function setupLoanPaymentModal(userId, afterPayment) {
         } catch (error) {
             logError("LOAD LOAN PAYMENT OPTIONS", error);
             close();
-            await showMessage("error", "Unable to load payment options", error.message || "Refresh the page and try again.");
+            await showMessage(
+                "error",
+                "Unable to load payment options",
+                error.message || "Refresh the page and try again."
+            );
         }
     }
 
+    // Payment form controls
     document.getElementById("closeLoanPayment").addEventListener("click", close);
     document.getElementById("cancelLoanPayment").addEventListener("click", close);
     todayToggle.addEventListener("change", updatePaymentDate);
@@ -1675,57 +1984,104 @@ function setupLoanPaymentModal(userId, afterPayment) {
         if (event.key === "Escape" && !modal.hidden && !isMessageOpen()) close();
     });
 
+    // Validate the payment date, account, loan and payment limits in order.
     form.addEventListener("submit", async function (event) {
         event.preventDefault();
         const loan = selectedLoan();
         const schedule = loan && hasMonthlySchedule(loan) ? selectedSchedule() : null;
         const account = accounts.find(item => item.BankAccountID === accountSelect.value);
         const amount = Number(amountInput.value);
-        const amountCents = Math.round(amount * 100);
+        const amountCents = toCents(amount);
         const paymentDate = dateInput.value;
-        const dateParts = paymentDate.split("-").map(Number);
-        const parsedDate = dateParts.length === 3 && dateParts.every(Number.isInteger)
-            ? new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2]))
-            : null;
-        const validDate = parsedDate && Number.isFinite(parsedDate.getTime())
-            && parsedDate.toISOString().slice(0, 10) === paymentDate;
+        const validDate = isValidDateInput(paymentDate);
 
         if (!validDate || (todayToggle.checked && paymentDate !== getTodayDate())) {
-            await showFormProblem({ fieldId: "loanPaymentDate", title: "Invalid payment date", message: "Choose a valid payment date." }, "warning");
+            await showFormProblem(
+                {
+                    fieldId: "loanPaymentDate",
+                    title: "Invalid payment date",
+                    message: "Choose a valid payment date."
+                },
+                "warning"
+            );
             return;
         }
         if (!account) {
-            await showFormProblem({ fieldId: "payInAccount", title: "Payment account required", message: "Select one of your bank or e-wallet accounts." }, "warning");
+            await showFormProblem(
+                {
+                    fieldId: "payInAccount",
+                    title: "Payment account required",
+                    message: "Select one of your bank or e-wallet accounts."
+                },
+                "warning"
+            );
             return;
         }
-        if (!loan || loan.Status !== "active" || loanRemainingCents(loan) <= 0) {
-            await showFormProblem({ fieldId: "paymentLoanSelect", title: "Loan unavailable", message: "Select an active loan with a remaining balance." }, "warning");
+        if (!loan || loan.Status !== "active" || loanRemainingCents(loan, payments) <= 0) {
+            await showFormProblem(
+                {
+                    fieldId: "paymentLoanSelect",
+                    title: "Loan unavailable",
+                    message: "Select an active loan with a remaining balance."
+                },
+                "warning"
+            );
             return;
         }
         if (hasMonthlySchedule(loan) && !schedule) {
-            await showFormProblem({ fieldId: "paymentMonthSelect", title: "Payment month required", message: "Select an unpaid or partially paid installment." }, "warning");
+            await showFormProblem(
+                {
+                    fieldId: "paymentMonthSelect",
+                    title: "Payment month required",
+                    message: "Select an unpaid or partially paid installment."
+                },
+                "warning"
+            );
             return;
         }
-        if (!Number.isFinite(amount) || amountCents <= 0 || Math.abs(amount * 100 - amountCents) > 0.000001) {
-            await showFormProblem({ fieldId: "loanPaymentAmount", title: "Invalid amount", message: "Enter an amount greater than zero with no more than two decimal places." }, "warning");
+        if (!Number.isFinite(amount) || amountCents <= 0 || hasExtraDecimals(amount)) {
+            await showFormProblem(
+                {
+                    fieldId: "loanPaymentAmount",
+                    title: "Invalid amount",
+                    message: "Enter an amount greater than zero with no more than two decimal places."
+                },
+                "warning"
+            );
             return;
         }
         const limitCents = schedule
-            ? Math.min(scheduleRemainingCents(schedule), loanRemainingCents(loan))
-            : loanRemainingCents(loan);
+            ? Math.min(scheduleRemainingCents(schedule, payments), loanRemainingCents(loan, payments))
+            : loanRemainingCents(loan, payments);
         if (amountCents > limitCents) {
-            await showFormProblem({ fieldId: "loanPaymentAmount", title: "Amount exceeds the balance", message: `The maximum payment for this selection is ${formatPeso(limitCents / 100)}.` }, "warning");
+            await showFormProblem(
+                {
+                    fieldId: "loanPaymentAmount",
+                    title: "Amount exceeds the balance",
+                    message: `The maximum payment for this selection is ${formatPeso(limitCents / 100)}.`
+                },
+                "warning"
+            );
             return;
         }
-        if (amountCents > cents(account.Balance)) {
-            await showFormProblem({ fieldId: "payInAccount", title: "Insufficient account balance", message: "Choose an account with enough available funds." }, "warning");
+        if (amountCents > toCents(account.Balance)) {
+            await showFormProblem(
+                {
+                    fieldId: "payInAccount",
+                    title: "Insufficient account balance",
+                    message: "Choose an account with enough available funds."
+                },
+                "warning"
+            );
             return;
         }
 
+        // Save the payment, then refresh both the dialog and the page.
         setButtonLoading(submitButton, true, "Processing...");
         try {
             const { data: authData, error: authError } = await db.auth.getUser();
-            if (authError || authData.user?.id !== userId) throw new Error("Your login session changed. Please sign in again.");
+            if (authError || authData.user?.id !== userId)
+                throw new Error("Your login session changed. Please sign in again.");
             const { error } = await db.rpc("record_loan_payment", {
                 p_loan_id: loan.LoanID,
                 p_schedule_id: schedule ? schedule.ScheduleID : null,
@@ -1746,16 +2102,23 @@ function setupLoanPaymentModal(userId, afterPayment) {
                 refreshed = false;
                 logError("REFRESH AFTER LOAN PAYMENT", refreshError);
             }
-            await showMessage("success", "Payment recorded", refreshed
-                ? "Your loan payment, account balance, and transaction have been updated."
-                : "The payment was saved, but some page data could not refresh. Refresh the page to reload it.");
+            await showMessage(
+                "success",
+                "Payment recorded",
+                refreshed
+                    ? "Your loan payment, account balance, and transaction have been updated."
+                    : "The payment was saved, but some page data could not refresh. Refresh the page to reload it."
+            );
         } catch (error) {
             logError("RECORD LOAN PAYMENT", error);
             setButtonLoading(submitButton, false);
-            await showMessage("error", "Payment not recorded", error.message || "The payment could not be saved.");
+            await showMessage(
+                "error",
+                "Payment not recorded",
+                error.message || "The payment could not be saved."
+            );
         }
     });
 
-    return { open: open };
-
+    return { open };
 }
