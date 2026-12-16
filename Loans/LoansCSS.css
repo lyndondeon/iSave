@@ -1,0 +1,8 @@
+/* iSave | Loans */
+
+/* Payment amount and actions */
+
+.due-schedule-amount { display: grid; justify-items: end; gap: 3px; white-space: nowrap; }
+.due-pay-button { padding: 8px 15px; }
+
+.loan-card-pay { width: 100%; margin-top: 16px; }

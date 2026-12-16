@@ -1,0 +1,1121 @@
+/* iSave | Shared components */
+
+/* Login and Create Account */
+
+/* =====================================
+   LOGIN PAGE
+===================================== */
+
+.login-layout {
+    display: grid;
+
+    grid-template-columns: 1fr 1fr;
+
+    min-height: 100vh;
+}
+
+
+/* =====================================
+   LEFT BRAND PANEL
+===================================== */
+
+.brand-panel {
+
+    position: relative;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+
+    padding: 45px 9%;
+
+    background: #244b35;
+    color: #ffffff;
+
+    overflow: hidden;
+
+}
+
+/* Decorative background */
+
+.brand-panel::before {
+    content: "";
+
+    position: absolute;
+
+    width: 420px;
+    height: 420px;
+
+    right: -170px;
+    bottom: -130px;
+
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 50%;
+
+    box-shadow:
+        0 0 0 45px rgba(255,255,255,0.025),
+        0 0 0 90px rgba(255,255,255,0.02);
+}
+
+
+/* BRAND HEADER */
+
+.brand-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand-icon {
+    width: 46px;
+    height: 46px;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    background: #dcebdd;
+    color: #244b35;
+
+    border-radius: 13px;
+
+    font-size: 29px;
+    font-weight: 800;
+}
+
+.brand-text h1 {
+    font-size: 24px;
+    font-weight: 750;
+    letter-spacing: -1px;
+}
+
+.brand-text span {
+    display: block;
+
+    margin-top: 3px;
+
+    color: #b6cdb9;
+
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+}
+
+
+/* BRAND CONTENT */
+
+.brand-content {
+    position: relative;
+    z-index: 1;
+
+    max-width: 490px;
+
+    margin: 70px auto;
+}
+
+.brand-eyebrow {
+    display: inline-block;
+
+    margin-bottom: 23px;
+
+    color: #b8d6bc;
+
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.brand-content h2 {
+    font-size: clamp(36px, 4vw, 55px);
+
+    font-weight: 750;
+    line-height: 1.15;
+
+    letter-spacing: -2px;
+}
+
+.brand-content > p {
+    max-width: 420px;
+
+    margin-top: 22px;
+
+    color: #c7d8ca;
+
+    font-size: 14px;
+    line-height: 1.9;
+}
+
+
+/* FEATURES */
+
+.brand-features {
+    display: flex;
+    flex-direction: column;
+    gap: 25px;
+
+    margin-top: 45px;
+}
+
+.feature-item {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.feature-icon {
+    width: 35px;
+    height: 35px;
+
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: rgba(255,255,255,0.12);
+    color: #d9eadb;
+
+    border-radius: 10px;
+
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.feature-item h3 {
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.feature-item p {
+    margin-top: 4px;
+
+    color: #b6cdb9;
+
+    font-size: 11px;
+}
+
+
+/* BRAND FOOTER */
+
+.brand-footer {
+    position: relative;
+    z-index: 1;
+
+    display: flex;
+    justify-content: space-between;
+
+    padding-top: 20px;
+
+    border-top: 1px solid rgba(255,255,255,0.13);
+
+    color: #b6cdb9;
+    font-size: 11px;
+}
+
+
+/* =====================================
+   RIGHT FORM PANEL
+===================================== */
+
+.form-panel {
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 50px 35px;
+
+    background: #ffffff;
+
+}
+
+.form-container {
+    width: 100%;
+    max-width: 390px;
+}
+
+
+/* MOBILE BRAND */
+
+.mobile-brand {
+    display: none;
+}
+
+
+/* =====================================
+   FORM HEADING
+===================================== */
+
+.form-eyebrow {
+    color: var(--primary);
+
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 1.8px;
+}
+
+.form-heading h2 {
+    margin-top: 12px;
+
+    font-size: 34px;
+    font-weight: 750;
+
+    letter-spacing: -1.3px;
+}
+
+.form-heading p {
+    margin-top: 10px;
+
+    color: var(--text-secondary);
+
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.form-heading {
+    margin-bottom: 38px;
+}
+
+/* =====================================
+   PASSWORD FIELD
+===================================== */
+
+.password-field {
+    position: relative;
+}
+
+.password-field input {
+    padding-right: 70px;
+}
+
+.password-field button {
+
+    position: absolute;
+
+    top: 50%;
+    right: 15px;
+
+    transform: translateY(-50%);
+
+    background: none;
+    border: none;
+
+    color: var(--primary);
+
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+
+    cursor: pointer;
+
+}
+
+.password-field button:hover {
+    color: var(--primary-dark);
+}
+
+/* =====================================
+   SUBMIT BUTTON
+===================================== */
+
+.login-button, .signin-button {
+
+    width: 100%;
+    height: 50px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    position: relative;
+
+    background: var(--primary);
+    color: #ffffff;
+
+    border: none;
+    border-radius: 8px;
+
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+
+    cursor: pointer;
+
+    transition: 0.2s;
+
+}
+
+.signin-button:hover {
+    background: var(--primary-dark);
+
+    box-shadow:
+        0 5px 15px rgba(54,93,64,0.15);
+
+}
+
+.button-right-arrow {
+    position: absolute;
+    right: 18px;
+
+    font-size: 19px;
+}
+
+/* =====================================
+   SECURITY NOTICE
+===================================== */
+
+.security-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    margin-top: 35px;
+    padding: 17px;
+
+    background: #f5f8f5;
+
+    border: 1px solid #eaf0ea;
+    border-radius: 9px;
+}
+
+.security-icon {
+    width: 23px;
+    height: 23px;
+
+    flex-shrink: 0;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    background: #e1eee2;
+    color: var(--success);
+
+    border-radius: 50%;
+
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.security-notice strong {
+    display: block;
+
+    color: var(--text);
+
+    font-size: 11px;
+}
+
+.security-notice p {
+    margin-top: 5px;
+
+    color: var(--text-secondary);
+
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+
+/* =====================================
+   FORM FOOTER
+===================================== */
+
+.form-footer {
+    margin-top: 35px;
+
+    text-align: center;
+
+    color: #9aa79c;
+
+    font-size: 10px;
+}
+
+/* Dashboard, Transactions, Loans, Monthly Bills and Banks */
+
+/* =====================================================
+   3. PAGE LAYOUT
+   ===================================================== */
+
+.app {
+    display: flex;
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+.main-area {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.main-content {
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 28px 32px 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+
+/* =====================================================
+   4. SIDEBAR
+   ===================================================== */
+
+.sidebar {
+    position: sticky;
+    top: 0;
+    width: var(--sidebar-width);
+    height: 100vh;
+    height: 100dvh;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 24px 16px;
+    overflow-y: auto;
+    background: var(--brand-dark);
+    color: #ffffff;
+}
+
+/* Brand row */
+.sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px 22px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand-logo {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+    font-size: 26px;
+    font-weight: 800;
+}
+
+.brand-name {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+}
+
+/* Close button (small screens only) */
+.close-sidebar {
+    display: none;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+
+.close-sidebar:hover {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+/* Navigation links */
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.nav-link {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-on-dark);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+    transition: background 0.2s, color 0.2s;
+}
+
+.nav-link svg {
+    width: 20px;
+    height: 20px;
+}
+
+.nav-link:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+}
+
+.nav-link.active {
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+}
+
+.sidebar .nav-link:focus-visible,
+.close-sidebar:focus-visible {
+    outline-color: var(--brand-soft);
+}
+
+/* Bottom part: log out + quote */
+.sidebar-footer {
+    margin-top: auto;
+    padding-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.sidebar-quote {
+    padding: 0 8px;
+    color: #c6d9c9;
+    font-size: 13px;
+    font-style: italic;
+    line-height: 1.7;
+}
+
+/* Dark background behind the sidebar (small screens only) */
+.sidebar-backdrop {
+    display: none;
+}
+
+
+/* =====================================================
+   5. TOP BAR
+   ===================================================== */
+
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    min-height: 72px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 32px;
+    background: rgba(245, 248, 245, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+}
+
+/* Menu button (small screens only) */
+.hamburger {
+    display: none;
+    width: 42px;
+    height: 42px;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--brand-dark);
+}
+
+.hamburger:hover {
+    background: var(--brand-tint);
+}
+
+.page-title {
+    flex: 1;
+    min-width: 0;
+}
+
+.page-title h1 {
+    color: var(--brand-dark);
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    line-height: 1.2;
+}
+
+.page-title p {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.system-label {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.user-avatar {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--brand-dark);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+
+/* =====================================================
+   6. OVERVIEW (WELCOME + BALANCE)
+   ===================================================== */
+
+.overview {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 24px;
+    padding: 32px 36px;
+    border-radius: var(--radius-lg);
+    background: var(--brand-dark);
+    color: #ffffff;
+}
+
+/* Coin-like ring in the corner (decoration only) */
+.overview::after {
+    content: "";
+    position: absolute;
+    top: -90px;
+    right: -70px;
+    width: 280px;
+    height: 280px;
+    border: 38px solid rgba(220, 235, 221, 0.07);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.overview-text,
+.overview-balance {
+    position: relative;
+    z-index: 1;
+}
+
+.overview-date {
+    margin-bottom: 6px;
+    color: var(--text-on-dark-muted);
+    font-size: 13px;
+}
+
+.overview h2 {
+    font-size: clamp(24px, 3vw, 34px);
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1.15;
+}
+
+.overview-tagline {
+    margin-top: 6px;
+    color: #c7d8ca;
+    font-size: 14px;
+}
+
+.overview-balance {
+    text-align: right;
+}
+
+.overview-balance span {
+    color: var(--text-on-dark-muted);
+    font-size: 13px;
+}
+
+.overview-balance strong {
+    display: block;
+    margin: 2px 0 4px;
+    font-size: clamp(30px, 4vw, 44px);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -1.5px;
+    line-height: 1.1;
+}
+
+.overview-balance small {
+    color: var(--brand-soft);
+    font-size: 12px;
+}
+
+/* Dashboard and Transactions | Summary cards */
+
+.summary-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+}
+
+.summary-icon {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+}
+
+.summary-icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.summary-icon.is-expense {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.summary-label {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.summary-value {
+    margin: 2px 0;
+    font-size: 20px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+}
+
+.summary-hint {
+    color: var(--success);
+    font-size: 11px;
+}
+
+
+/* =====================================================
+   8. TRANSACTIONS TABLE
+   ===================================================== */
+
+.transactions {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+}
+
+/* Loans and Monthly Bills | Schedules, cards and payment fields */
+
+.loans-content { align-content: start; }
+.loans-intro { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.loans-intro-actions { display: flex; align-items: center; gap: 14px; }
+.loans-intro h2 { font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+.loans-intro p { color: var(--text-secondary); font-size: 14px; }
+.loans-intro .loans-month { color: var(--brand-dark); font-size: 13px; font-weight: 700; }
+.loan-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.loan-metric { min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.loan-metric > span { color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.loan-metric strong { display: block; margin: 7px 0 4px; overflow-wrap: anywhere; font-size: clamp(20px, 2.3vw, 27px); font-weight: 800; font-variant-numeric: tabular-nums; }
+.loan-metric small { color: var(--text-secondary); font-size: 12px; }
+.loan-panel { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.loan-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 24px; border-bottom: 1px solid var(--border); }
+.loan-panel-header h3 { font-size: 18px; font-weight: 800; }
+.loan-panel-header p { color: var(--text-secondary); font-size: 13px; }
+.schedule-progress { padding: 22px 24px 24px; }
+.schedule-progress-values { margin-bottom: 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.schedule-progress-values strong { font-size: 20px; }
+.schedule-progress-values > span:last-child { color: var(--text-secondary); }
+.progress-track { height: 9px; overflow: hidden; border-radius: 999px; background: var(--brand-tint); }
+.progress-fill { height: 100%; border-radius: inherit; background: var(--primary); transition: width .25s ease; }
+.schedule-progress > p, .loan-percent-label { margin-top: 8px; color: var(--text-secondary); font-size: 12px; }
+.due-schedules { border-top: 1px solid var(--border); }
+.due-schedule-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 20px; padding: 17px 24px; border-bottom: 1px solid var(--border); }
+.due-schedule-row:last-child { border-bottom: 0; }
+.due-schedule-details { display: grid; grid-template-columns: minmax(100px, .55fr) minmax(140px, 1fr) minmax(140px, .8fr); align-items: center; gap: 12px; min-width: 0; }
+.due-schedule-details strong { white-space: nowrap; font-size: 13px; }
+.due-loan-name { overflow-wrap: anywhere; font-weight: 700; }
+.due-schedule-details small, .due-schedule-amount small { color: var(--text-secondary); font-size: 12px; }
+
+.loan-list-count { color: var(--text-secondary); font-size: 13px; }
+.loan-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; padding: 24px; }
+.loan-card { min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.loan-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.loan-card-heading h4 { overflow-wrap: anywhere; font-size: 16px; font-weight: 800; }
+.loan-type-pill { flex-shrink: 0; padding: 4px 9px; border-radius: 999px; background: var(--brand-tint); color: var(--brand-dark); font-size: 10px; font-weight: 700; }
+.loan-vendor { margin-top: 5px; color: var(--text-secondary); font-size: 12px; }
+.loan-balance-label { display: block; margin-top: 20px; color: var(--text-secondary); font-size: 12px; }
+.loan-balance-value { display: block; margin: 3px 0 14px; overflow-wrap: anywhere; font-size: 23px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.loan-card-amounts { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 14px; color: var(--text-secondary); font-size: 11px; }
+.loan-empty { grid-column: 1 / -1; padding: 32px 20px; color: var(--text-secondary); text-align: center; }
+.loan-payment-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.form-group[hidden] { display: none; }
+.type-form-body { grid-template-columns: 1fr; }
+select.input option:disabled { color: #a5b0a7; }
+
+/* Dashboard and Transactions | Table and actions */
+
+.transaction-table { min-width: 850px; }
+.transaction-table th:nth-child(5) { text-align: right; }
+.transaction-income { color: var(--success); }
+.transaction-expense { color: var(--danger); }
+.transaction-expenses { color: var(--danger); }
+.transaction-transfer { color: var(--text-secondary); }
+.transaction-table .cell-amount { white-space: nowrap; }
+.transaction-view-button { border: 0; padding: 4px 0; background: transparent; color: var(--primary-dark); font-size: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+.transactions-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 22px 24px;
+    border-bottom: 1px solid var(--border);
+}
+
+.transactions-header h3 {
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.transactions-header p {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.data-table td {
+    padding: 15px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    vertical-align: top;
+}
+
+.data-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.data-table tbody tr:hover {
+    background: #f8fbf8;
+}
+
+/* Column styles (classes are added by UniversalJS.js) */
+.cell-date,
+.cell-payroll {
+    white-space: nowrap;
+}
+
+.data-table td.cell-purpose {
+    min-width: 220px;
+    color: var(--text-secondary);
+}
+
+/* "No transactions found", "Loading...", errors */
+.data-table td.empty-state {
+    padding: 48px 20px;
+    color: var(--text-secondary);
+    text-align: center;
+}
+
+/* =====================================================
+   10. FOOTER
+   ===================================================== */
+
+.footer {
+    margin-top: auto;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    padding: 18px 32px;
+    border-top: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+
+/* =====================================================
+   11. BUTTONS
+   ===================================================== */
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 18px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.button svg {
+    width: 18px;
+    height: 18px;
+}
+
+.button-primary {
+    background: var(--primary);
+    color: #ffffff;
+}
+
+.button-primary:hover {
+    background: var(--primary-dark);
+}
+
+.button-secondary {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text);
+}
+
+.button-secondary:hover {
+    background: var(--background);
+}
+
+.button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+
+/* =====================================================
+   12. ADD TRANSACTION MODAL
+   ===================================================== */
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(20, 35, 25, 0.55);
+    backdrop-filter: blur(3px);
+}
+
+/* The "hidden" attribute hides the modal */
+.modal-overlay[hidden] {
+    display: none;
+}
+
+.transaction-modal {
+    width: 100%;
+    max-width: 580px;
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+    animation: modal-in 0.2s ease-out;
+}
+
+@keyframes modal-in {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+}
+
+.modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 24px 24px 0;
+}
+
+.modal-header h2 {
+    font-size: 20px;
+    font-weight: 800;
+}
+
+.modal-header p {
+    margin-top: 2px;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.modal-close {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 10px;
+    background: var(--background);
+    color: var(--text-secondary);
+    transition: background 0.2s, color 0.2s;
+}
+
+.modal-close:hover {
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+}
+
+/* The form fills the modal: fields scroll, buttons stay at the bottom */
+.transaction-form {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.form-body {
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding: 20px 24px;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 16px 24px 22px;
+    border-top: 1px solid var(--border);
+}

@@ -1,0 +1,52 @@
+/* iSave | Dashboard */
+
+/* =====================================================
+   7. SUMMARY CARDS
+   ===================================================== */
+
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+/* =====================================================
+   9. SAVINGS NOTE
+   ===================================================== */
+
+.savings-note {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 24px;
+    border: 1px solid #d4e5d6;
+    border-radius: var(--radius-md);
+    background: var(--brand-tint);
+}
+
+.savings-icon {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--brand-dark);
+    color: #ffffff;
+}
+
+.savings-icon svg {
+    width: 22px;
+    height: 22px;
+}
+
+.savings-note h3 {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.savings-note p {
+    color: var(--text-secondary);
+    font-size: 13px;
+}

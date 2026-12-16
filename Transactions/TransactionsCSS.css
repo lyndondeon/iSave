@@ -1,0 +1,28 @@
+/* iSave | Transactions */
+
+/* Transaction history page */
+.transaction-page { align-content: start; }
+.transaction-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.transaction-filter-panel { padding: 22px 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.transaction-filter-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.transaction-filter-heading h2 { font-size: 17px; font-weight: 800; }
+.transaction-filter-heading p { color: var(--text-secondary); font-size: 13px; }
+.transaction-filter-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.transaction-filter { display: grid; min-width: 0; gap: 6px; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+.transaction-filter .input { width: 100%; }
+.custom-date-fields { display: contents; }
+.account-filter[hidden], .custom-date-fields[hidden] { display: none; }
+.transaction-header-actions { display: flex; gap: 10px; }
+
+/* Pagination and details */
+
+.transaction-pagination { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 24px; border-top: 1px solid var(--border); color: var(--text-secondary); font-size: 12px; }
+.transaction-pagination label, .transaction-pagination > div { display: flex; align-items: center; gap: 8px; }
+.transaction-pagination .input { width: 74px; padding: 7px 9px; }
+.transaction-pagination .button { min-height: 34px; padding: 7px 11px; font-size: 12px; }
+.transaction-pagination .button:disabled { cursor: default; opacity: .5; }
+.transaction-details-body { display: grid; gap: 0; padding: 12px 24px; }
+.transaction-detail-row { display: grid; grid-template-columns: minmax(120px, .7fr) minmax(0, 1.3fr); gap: 18px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.transaction-detail-row:last-child { border-bottom: 0; }
+.transaction-detail-row strong { color: var(--text-secondary); }
+.transaction-detail-row span { overflow-wrap: anywhere; }

@@ -1,0 +1,88 @@
+/* iSave | Login */
+
+/* =====================================
+   FORM OPTIONS
+===================================== */
+
+.form-options {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    gap: 12px;
+
+    margin: 5px 0 28px;
+}
+
+.remember-me {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    color: var(--text-secondary);
+
+    font-size: 11px;
+
+    cursor: pointer;
+}
+
+.remember-me input {
+    width: 15px;
+    height: 15px;
+
+    accent-color: var(--primary);
+
+    cursor: pointer;
+}
+
+.forgot-link {
+    color: var(--primary);
+
+    font-size: 11px;
+    font-weight: 650;
+
+    text-decoration: none;
+}
+
+.forgot-link:hover {
+    text-decoration: underline;
+}
+
+/* Log In button */
+
+.login-button:hover {
+    background: var(--primary-dark);
+
+    box-shadow:
+        0 5px 15px rgba(54,93,64,0.15);
+
+}
+
+.button-left-arrow {
+    position: absolute;
+    left: 18px;
+
+    font-size: 19px;
+}
+
+/* =====================================
+   LOGIN MESSAGE
+===================================== */
+
+.login-message {
+    display: none;
+
+    margin-top: 15px;
+    padding: 12px;
+
+    border-radius: 7px;
+
+    font-size: 12px;
+}
+
+.login-message.info {
+    display: block;
+
+    background: #edf3ed;
+    color: var(--primary-dark);
+}

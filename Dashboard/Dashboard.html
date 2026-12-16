@@ -1,10 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="app-page">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | iSave</title>
-    <link rel="stylesheet" href="Style.css">
+    <!-- Dashboard | Styles -->
+    <link rel="stylesheet" href="../AppBase.css">
+    <link rel="stylesheet" href="DashboardCSS.css">
+    <link rel="stylesheet" href="../UniversalCSS.css">
+    <link rel="stylesheet" href="../UniversalResponsive.css">
 </head>
 
 <body>
@@ -34,35 +38,35 @@
 
         <!-- Navigation links -->
         <nav class="sidebar-nav">
-            <a href="dashboard.html" class="nav-link active" aria-current="page">
+            <a href="../Dashboard/Dashboard.html" class="nav-link active" aria-current="page">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>
                 </svg>
                 Dashboard
             </a>
 
-                <a href="transactions.html" class="nav-link">
+                <a href="../Transactions/Transactions.html" class="nav-link">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
                 </svg>
                 Transactions
             </a>
 
-            <a href="loans.html" class="nav-link">
+            <a href="../Loans/Loans.html" class="nav-link">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M3 3v18h18"/><path d="M7 15v2M12 10v7M17 6v11"/>
                 </svg>
                 Loans
             </a>
 
-            <a href="monthly-bills.html" class="nav-link">
+            <a href="../MonthlyBills/MonthlyBills.html" class="nav-link">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h3M8 17h6"/>
                 </svg>
                 Monthly Bills
             </a>
 
-            <a href="banks.html" class="nav-link">
+            <a href="../Banks/Banks.html" class="nav-link">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 10h18M5 10V7l7-4 7 4v3M5 10v9m4-9v9m6-9v9m4-9v9M3 21h18"/>
             </svg>
@@ -240,7 +244,7 @@
                             </tr>
                         </thead>
 
-                        <!-- Rows are added by script.js -->
+                        <!-- Rows are added by UniversalJS.js -->
                         <tbody id="transactionTableBody">
                             <tr>
                                 <td colspan="6" class="empty-state">Loading transactions...</td>
@@ -550,10 +554,12 @@
 
 <!-- =====================================================
      SCRIPTS
-     Keep "script.js" in lowercase so it works on Vercel.
 ====================================================== -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="Script.js"></script>
+<!-- Shared scripts -->
+<script src="../UniversalJS.js"></script>
+<!-- Dashboard -->
+<script src="DashboardJS.js"></script>
 
 </body>
 </html>

@@ -7,11 +7,16 @@
 
     <title>Create Account | iSave</title>
 
-    <link rel="stylesheet" href="login.css">
+    <!-- Create Account | Styles -->
+    <link rel="stylesheet" href="../AuthBase.css">
+    <link rel="stylesheet" href="../UniversalCSS.css">
+    <link rel="stylesheet" href="CreateAccountCSS.css">
+    <link rel="stylesheet" href="../UniversalResponsive.css">
 </head>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="Script.js"></script>
+<!-- Shared scripts -->
+<script src="../UniversalJS.js"></script>
 
 <body>
 
@@ -320,7 +325,7 @@
 
                 <div class="account-link">
                     Already have an account?
-                    <a href="index.html">Login here</a>
+                    <a href="../Login/Login.html">Login here</a>
                 </div>
 
             </form>
@@ -357,22 +362,8 @@
 </div>
 
 
-<!-- PASSWORD VISIBILITY -->
-
-<script>
-    const passwordInput = document.getElementById("password");
-    const togglePassword = document.getElementById("togglePassword");
-
-    togglePassword.addEventListener("click", function () {
-
-        const isPassword = passwordInput.type === "password";
-
-        passwordInput.type = isPassword ? "text" : "password";
-
-        togglePassword.textContent = isPassword ? "HIDE" : "SHOW";
-
-    });
-</script>
+<!-- Create Account | Form and password visibility -->
+<script src="CreateAccountJS.js"></script>
 
 </body>
 </html>

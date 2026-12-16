@@ -1,0 +1,244 @@
+/* iSave | Dashboard, Transactions, Loans, Monthly Bills and Banks */
+
+/* =====================================================
+   1. FONT AND THEME COLORS
+   ===================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+    /* Theme colors (same as the original design) */
+    --primary: #477653;
+    --primary-dark: #365d40;
+    --brand-dark: #244b35;
+    --brand-soft: #dcebdd;
+    --brand-tint: #edf5ee;
+    --background: #f5f8f5;
+    --surface: #ffffff;
+    --text: #273b2c;
+    --text-secondary: #7b8b7e;
+    --text-on-dark: #d6e5d9;
+    --text-on-dark-muted: #b6cdb9;
+    --border: #e6ece6;
+    --success: #4b9564;
+    --danger: #b4483c;
+    --danger-soft: #f6e4e1;
+
+    /* Sizes */
+    --sidebar-width: 248px;
+    --radius-lg: 18px;
+    --radius-md: 12px;
+    --radius-sm: 9px;
+}
+
+
+/* =====================================================
+   2. BASE STYLES
+   ===================================================== */
+
+*,
+*::before,
+*::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--background);
+    color: var(--text);
+    line-height: 1.5;
+    overflow-x: hidden;
+}
+
+/* Stops the page from scrolling while the menu or modal is open */
+body.no-scroll {
+    overflow: hidden;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+svg {
+    display: block;
+    flex-shrink: 0;
+}
+
+/* Visible outline when using the keyboard */
+:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+}
+
+/* =====================================================
+   13. FORM FIELDS
+   ===================================================== */
+
+.form-group {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.form-group.full-width {
+    grid-column: 1 / -1;
+}
+
+.form-group[hidden] {
+    display: none;
+}
+
+.expense-toggle-row {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 28px;
+}
+
+.form-group > label,
+.date-label-row > label:first-child {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.input {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+    color: var(--text);
+    font-size: 14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.input::placeholder {
+    color: #a5b0a7;
+}
+
+.input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(71, 118, 83, 0.15);
+}
+
+.input:disabled {
+    background: var(--background);
+    color: var(--text-secondary);
+    cursor: not-allowed;
+}
+
+textarea.input {
+    min-height: 90px;
+    resize: vertical;
+}
+
+/* Custom dropdown arrow */
+select.input {
+    appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%237b8b7e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 13px center;
+    cursor: pointer;
+}
+
+.field-hint {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+/* Date label + "Today" switch */
+.date-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.toggle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.toggle input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.toggle-track {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    border-radius: 999px;
+    background: #cbd5cc;
+    transition: background 0.2s;
+}
+
+.toggle-track::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #ffffff;
+    transition: transform 0.2s;
+}
+
+.toggle input:checked + .toggle-track {
+    background: var(--primary);
+}
+
+.toggle input:checked + .toggle-track::before {
+    transform: translateX(16px);
+}
+
+.toggle input:focus-visible + .toggle-track {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+}
+
+/* Peso sign inside the amount field */
+.amount-field {
+    position: relative;
+}
+
+.amount-field span {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    transform: translateY(-50%);
+    color: var(--text-secondary);
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.amount-field .input {
+    padding-left: 30px;
+}

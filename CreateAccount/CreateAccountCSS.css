@@ -1,0 +1,97 @@
+/* iSave | Create Account */
+
+/* =====================================
+   CREATE ACCOUNT PAGE
+===================================== */
+
+.signup-container {
+    max-width: 560px;
+    padding: 10px 0;
+}
+
+.signup-container .form-heading {
+    margin-bottom: 27px;
+}
+
+.signup-container .form-heading h2 {
+    font-size: 32px;
+}
+
+
+/* =====================================
+   REGISTRATION GRID
+===================================== */
+
+.signup-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 18px;
+    row-gap: 0;
+}
+
+.signup-grid .form-group {
+    min-width: 0;
+    margin-bottom: 18px;
+}
+
+.signup-grid .full-width {
+    grid-column: 1 / -1;
+}
+
+.signup-grid .form-group label {
+    margin-bottom: 8px;
+}
+
+.signup-grid .form-group input {
+    height: 46px;
+    font-size: 12px;
+}
+
+
+/* =====================================
+   PASSWORD FIELD
+===================================== */
+
+.signup-grid .password-field input {
+    padding-right: 65px;
+}
+
+.signup-grid .password-field button {
+    font-size: 10px;
+}
+
+
+/* =====================================
+   CREATE ACCOUNT BUTTON
+===================================== */
+
+.create-account-button {
+    margin-top: 8px;
+}
+
+.account-link {
+    margin-top: 23px;
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+.account-link a {
+    color: var(--primary);
+    font-weight: 700;
+    text-decoration: none;
+    margin-left: 4px;
+}
+
+.account-link a:hover {
+    text-decoration: underline;
+}
+
+
+/* =====================================
+   SECURITY NOTICE
+===================================== */
+
+.signup-container .security-notice {
+    margin-top: 25px;
+}

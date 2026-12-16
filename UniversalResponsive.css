@@ -1,0 +1,534 @@
+/* iSave | Responsive styles */
+
+/* Login and Create Account */
+
+/* =====================================
+   TABLET
+===================================== */
+
+@media (max-width: 900px) {
+
+    .login-layout {
+        grid-template-columns: 0.9fr 1.1fr;
+    }
+
+    .brand-panel {
+        padding: 35px 7%;
+    }
+
+    .brand-content h2 {
+        font-size: 38px;
+    }
+
+    .form-panel {
+        padding: 40px 25px;
+    }
+
+}
+
+
+/* =====================================
+   MOBILE
+===================================== */
+
+@media (max-width: 650px) {
+
+    .login-layout {
+        display: block;
+        min-height: 100vh;
+    }
+
+    .brand-panel {
+        display: none;
+    }
+
+    .form-panel {
+        min-height: 100vh;
+
+        padding: 35px 24px;
+
+        align-items: center;
+    }
+
+    .form-container {
+        max-width: 420px;
+    }
+
+    .mobile-brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+
+        margin-bottom: 55px;
+    }
+
+    .mobile-brand .brand-icon {
+        width: 40px;
+        height: 40px;
+    }
+
+    .mobile-brand h1 {
+        color: var(--text);
+
+        font-size: 23px;
+        font-weight: 750;
+    }
+
+    .form-heading {
+        margin-bottom: 32px;
+    }
+
+    .form-heading h2 {
+        font-size: 30px;
+    }
+
+}
+
+
+/* =====================================
+   SMALL MOBILE
+===================================== */
+
+@media (max-width: 380px) {
+
+    .form-panel {
+        padding: 30px 19px;
+    }
+
+    .mobile-brand {
+        margin-bottom: 40px;
+    }
+
+    .form-heading h2 {
+        font-size: 27px;
+    }
+
+    .form-options {
+        align-items: flex-start;
+    }
+
+    .remember-me,
+    .forgot-link {
+        font-size: 10px;
+    }
+
+}
+
+/* Create Account */
+
+/* =====================================
+   RESPONSIVE
+===================================== */
+
+@media (max-width: 900px) {
+
+    .signup-container {
+        max-width: 560px;
+    }
+
+}
+
+@media (max-width: 650px) {
+
+    .signup-container {
+        max-width: 480px;
+        padding: 0;
+    }
+
+    .signup-container .form-heading h2 {
+        font-size: 29px;
+    }
+
+    .signup-grid {
+        column-gap: 13px;
+    }
+
+    .signup-grid .form-group {
+        margin-bottom: 17px;
+    }
+
+    .signup-container .security-notice {
+        margin-top: 25px;
+    }
+
+}
+
+@media (max-width: 420px) {
+
+    .signup-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .signup-grid .full-width {
+        grid-column: auto;
+    }
+
+    .signup-container .form-heading {
+        margin-bottom: 25px;
+    }
+
+}
+
+/* Dashboard | Summary grid */
+
+@media (max-width: 960px) {
+    .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Dashboard and Transactions | Tables, filters and pagination */
+
+@media (max-width: 960px) {
+    .transaction-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .transaction-table { min-width: 0; table-layout: fixed; }
+    .transaction-table th { white-space: normal; }
+    .transaction-table th,
+    .transaction-table td { overflow-wrap: anywhere; }
+    .transaction-table .cell-amount { white-space: normal; }
+}
+@media (max-width: 720px) {
+    .transaction-summary-grid { gap: 10px; }
+    .transaction-summary-grid .summary-card { min-width: 0; gap: 9px; padding: 13px 10px; }
+    .transaction-summary-grid .summary-icon { width: 34px; height: 34px; }
+    .transaction-summary-grid .summary-value { overflow-wrap: anywhere; font-size: 15px; }
+    .transaction-filter-panel { padding: 18px 16px; }
+    .transaction-filter-heading { align-items: flex-start; }
+    .transaction-filter-grid { grid-template-columns: 1fr; }
+    .custom-date-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .transaction-header-actions { width: 100%; }
+    .transaction-header-actions .button { flex: 1; }
+    .transaction-pagination { align-items: flex-start; flex-direction: column; padding: 14px 16px; }
+    .transaction-pagination > div { width: 100%; justify-content: space-between; }
+}
+
+/* Loans and Monthly Bills | Schedules and payments */
+
+@media (max-width: 960px) {
+    .loan-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .due-schedule-details { grid-template-columns: 1fr; gap: 3px; }
+}
+@media (max-width: 720px) {
+    .loans-intro { align-items: flex-start; flex-direction: column; }
+    .loans-intro-actions { width: 100%; justify-content: space-between; }
+    .loans-intro h2 { font-size: 23px; }
+    .loan-summary-grid { gap: 10px; }
+    .loan-metric { padding: 15px; }
+    .loan-panel-header { padding: 18px 16px; }
+    .schedule-progress { padding: 18px 16px; }
+    .due-schedule-row { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 15px 16px; }
+    .due-schedule-details { grid-column: 1; }
+    .due-schedule-amount { grid-column: 2; grid-row: 1; }
+    .due-pay-button { grid-column: 1 / -1; width: 100%; }
+    .loan-card-grid { padding: 16px; }
+    .loan-payment-fields { grid-template-columns: 1fr; }
+}
+
+/* Keep the original table defaults after the tablet rules and before the phone rules. */
+
+.data-table th {
+    padding: 13px 20px;
+    background: var(--brand-tint);
+    color: var(--brand-dark);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.data-table .cell-amount {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* Shared app layout */
+
+/* =====================================================
+   14. RESPONSIVE: LAPTOPS (1100px and below)
+   ===================================================== */
+
+@media (max-width: 1100px) {
+
+    .topbar,
+    .footer {
+        padding-left: 24px;
+        padding-right: 24px;
+    }
+
+    .main-content {
+        padding: 24px;
+    }
+
+    .data-table th,
+    .data-table td {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+}
+
+
+/* =====================================================
+   15. RESPONSIVE: TABLETS (960px and below)
+   The sidebar becomes a slide-in menu.
+   ===================================================== */
+
+@media (max-width: 960px) {
+
+    .hamburger,
+    .close-sidebar {
+        display: inline-flex;
+    }
+
+    .sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 900;
+        width: min(300px, 85vw);
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.3s ease, visibility 0.3s;
+    }
+
+    .sidebar.open {
+        transform: translateX(0);
+        visibility: visible;
+    }
+
+    .sidebar-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 899;
+        background: rgba(20, 35, 25, 0.5);
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.3s, visibility 0.3s;
+    }
+
+    .sidebar-backdrop.visible {
+        opacity: 1;
+        visibility: visible;
+    }
+
+}
+
+
+/* =====================================================
+   16. RESPONSIVE: PHONES (720px and below)
+   ===================================================== */
+
+@media (max-width: 720px) {
+
+    /* Layout */
+    .topbar {
+        min-height: 64px;
+        padding: 10px 16px;
+    }
+
+    .system-label {
+        display: none;
+    }
+
+    .main-content {
+        padding: 18px 16px 28px;
+        gap: 16px;
+    }
+
+    .footer {
+        justify-content: center;
+        padding: 16px;
+        text-align: center;
+    }
+
+    /* Overview */
+    .overview {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 20px;
+        padding: 24px 22px;
+    }
+
+    .overview-balance {
+        text-align: left;
+    }
+
+    /* Summary cards stack */
+    .summary-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .summary-card {
+        padding: 14px 16px;
+    }
+
+    .summary-value {
+        font-size: 18px;
+    }
+
+    /* Transactions header */
+    .transactions-header {
+        padding: 18px 16px;
+    }
+
+    .banks-panel-header { padding: 18px 16px; }
+    .banks-content { padding: 16px; }
+
+    .transactions-header .button {
+        width: 100%;
+    }
+
+    .banks-panel-header .button { width: 100%; }
+
+    /* Table rows turn into cards */
+    .data-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+
+    .data-table,
+    .data-table tbody,
+    .data-table tr,
+    .data-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .data-table tr {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .data-table tbody tr:last-child {
+        border-bottom: none;
+    }
+
+    .data-table tbody tr:hover {
+        background: transparent;
+    }
+
+    .data-table td,
+    .data-table .cell-amount {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 5px 0;
+        border-bottom: none;
+        text-align: right;
+        white-space: normal;
+    }
+
+    /* Show the column name on the left (from data-label) */
+    .data-table td::before {
+        content: attr(data-label);
+        flex-shrink: 0;
+        color: var(--text-secondary);
+        font-weight: 600;
+        text-align: left;
+    }
+
+    .data-table td.cell-purpose {
+        min-width: 0;
+        flex-direction: column;
+        gap: 2px;
+        text-align: left;
+    }
+
+    .data-table td.empty-state {
+        display: block;
+        padding: 32px 0;
+        text-align: center;
+    }
+
+    .data-table td.empty-state::before {
+        content: none;
+    }
+
+    /* Savings note */
+    .savings-note {
+        padding: 16px;
+    }
+
+    /* Modal becomes a bottom sheet */
+    .modal-overlay {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .transaction-modal {
+        max-width: none;
+        max-height: 92vh;
+        max-height: 92dvh;
+        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    }
+
+    .modal-header {
+        padding: 20px 16px 0;
+    }
+
+    .form-body {
+        grid-template-columns: 1fr;
+        padding: 18px 16px;
+    }
+
+    .modal-actions {
+        padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+    }
+
+    .modal-actions .button {
+        flex: 1;
+    }
+
+    /* 16px stops iPhones from zooming in when typing */
+    .input {
+        font-size: 16px;
+    }
+
+}
+
+
+/* =====================================================
+   17. RESPONSIVE: SMALL PHONES (400px and below)
+   ===================================================== */
+
+@media (max-width: 400px) {
+
+    .page-title p {
+        display: none;
+    }
+
+    .main-content {
+        padding: 14px 12px 24px;
+    }
+
+    .overview {
+        padding: 22px 18px;
+    }
+
+    .savings-note {
+        align-items: flex-start;
+    }
+
+}
+
+/* =====================================================
+   18. REDUCED MOTION
+   Turns off animations for people who prefer less motion.
+   ===================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    :where(.app-page, .app-page *),
+    :where(.app-page, .app-page *)::before,
+    :where(.app-page, .app-page *)::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+
+}
