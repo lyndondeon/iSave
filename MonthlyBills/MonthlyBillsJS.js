@@ -1,19 +1,36 @@
 // iSave | Monthly Bills
 
-// --- Monthly bills preview ---
-// Bill data is kept in memory for this design preview. No database calls are made.
-function setupMonthlyBillsPage() {
-    const sidebar = document.getElementById("sidebar");
+async function setupMonthlyBillsPage() {
     const modal = document.getElementById("monthlyBillModal");
     const form = document.getElementById("monthlyBillForm");
     const cards = document.getElementById("billCards");
     const schedule = document.getElementById("billSchedule");
-    if (!sidebar || !modal || !form || !cards || !schedule) return;
+    if (!modal || !form || !cards || !schedule) return;
 
-    // Sidebar controls
-    const backdrop = document.getElementById("sidebarBackdrop");
-    const openSidebar = document.getElementById("openSidebar");
-    const closeSidebarButton = document.getElementById("closeSidebar");
+    setupSidebar();
+    setupLogout();
+    const addButton = document.getElementById("addBillButton");
+    const submitButton = form.querySelector('button[type="submit"]');
+    let user;
+    let records;
+    let payments;
+    try {
+        const { data, error } = await db.auth.getSession();
+        if (error) throw error;
+        if (!data.session) {
+            window.location.replace("../Login/Login.html");
+            return;
+        }
+        user = data.session.user;
+        showUserInfo(user);
+        [records, payments] = await Promise.all([loadMonthlyBills(user.id), loadMonthlyBillPayments(user.id)]);
+    } catch (error) {
+        logError("LOAD MONTHLY BILLS", error);
+        cards.textContent = "Unable to load your monthly bills. Refresh the page to try again.";
+        document.getElementById("billScheduleCaption").textContent = "Schedule unavailable.";
+        document.getElementById("toggleBillSchedule").disabled = true;
+        return;
+    }
 
     // Category and amount fields
     const categorySelect = document.getElementById("billCategory");
@@ -25,10 +42,10 @@ function setupMonthlyBillsPage() {
     const amountModeLabel = document.getElementById("billAmountModeLabel");
     const amountHint = document.getElementById("billAmountHint");
 
-    // This list lasts until the page is reloaded.
-    const bills = [];
-
     const today = new Date();
+    const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+    const todayKey = localDateKey(today);
+    const upcomingEnd = localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7));
     document.getElementById("billMonthLabel").textContent = new Intl.DateTimeFormat("en", {
         month: "long",
         year: "numeric"
@@ -36,7 +53,7 @@ function setupMonthlyBillsPage() {
 
     // --- Bill form settings ---
     function hideModal() {
-        closeDialog(modal, document.getElementById("addBillButton"));
+        if (!submitButton.disabled) closeDialog(modal, addButton);
     }
 
     function updateCategoryInput() {
@@ -60,42 +77,43 @@ function setupMonthlyBillsPage() {
     // --- Bill totals ---
     // A null amount means the bill is variable. Count it, but leave it out of fixed totals.
     function fixedTotal(list) {
-        return list.filter(bill => bill.amount !== null).reduce((sum, bill) => sum + bill.amount, 0);
+        return list.reduce((sum, bill) => sum + toCents(bill.amount ?? 0), 0) / 100;
     }
 
     function billAmountLabel(bill) {
         return bill.amount === null ? "Tentative / Variable" : formatPeso(bill.amount);
     }
 
-    function renderSummary(due) {
+    function renderSummary(bills, due) {
         const total = fixedTotal(bills);
-        const dueTotal = fixedTotal(due);
-        const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-        const millisecondsPerDay = 24 * 60 * 60 * 1000;
-
+        const unpaid = due.filter(bill => !bill.payment);
+        const dueTotal = fixedTotal(unpaid);
         const upcoming = bills.filter(bill => {
-            const days = (bill.date - startOfToday) / millisecondsPerDay;
-            return days >= 0 && days <= 7;
+            const key = localDateKey(bill.date);
+            const nextDue = key < todayKey ? monthlyBillDueDate(bill.firstDue, nextMonth) : bill.date;
+            if (!nextDue) return false;
+            const nextKey = localDateKey(nextDue);
+            return nextKey <= upcomingEnd && !payments.has(bill.id + ":" + nextKey);
         });
 
         document.getElementById("billMonthlyTotal").textContent = formatPeso(total);
         document.getElementById("billDueTotal").textContent = formatPeso(dueTotal);
         document.getElementById("billDueCount").textContent =
-            due.length + (due.length === 1 ? " bill due" : " bills due");
+            unpaid.length + (unpaid.length === 1 ? " bill due" : " bills due");
         document.getElementById("billCategoryCount").textContent = new Set(
             bills.map(bill => bill.category)
         ).size;
         document.getElementById("billUpcomingCount").textContent = upcoming.length;
         document.getElementById("billScheduledTotal").textContent = formatPeso(dueTotal);
         document.getElementById("billScheduleCaption").textContent = bills.length
-            ? due.length + " of " + bills.length + " bills are due this month."
+            ? unpaid.length + " of " + due.length + " scheduled bills remaining this month."
             : "Add bills to see your monthly schedule.";
         document.getElementById("billListCount").textContent =
             bills.length + (bills.length === 1 ? " bill" : " bills");
     }
 
     // --- All bill cards ---
-    function renderBillCards() {
+    function renderBillCards(bills) {
         cards.replaceChildren();
         if (!bills.length) {
             const empty = createTextElement(
@@ -120,7 +138,7 @@ function setupMonthlyBillsPage() {
             details.className = "loan-card-amounts";
             const dueDate = createTextElement(
                 "span",
-                "Due " +
+                (bill.payment ? "Paid · Due " : "Due ") +
                     new Intl.DateTimeFormat("en", {
                         month: "short",
                         day: "numeric",
@@ -149,25 +167,36 @@ function setupMonthlyBillsPage() {
             const title = createTextElement("span", bill.name, "due-loan-name");
             const type = createTextElement("small", bill.category + " - " + bill.vendor);
             details.append(date, title, type);
-            const amount = createTextElement("strong", billAmountLabel(bill));
+            const label = bill.payment ? "Paid · " + formatPeso(bill.payment.Amount) : billAmountLabel(bill);
+            const amount = createTextElement("strong", label);
             row.append(details, amount);
             schedule.appendChild(row);
         });
     }
 
     function renderBills() {
-        const month = today.getMonth();
-        const year = today.getFullYear();
-        const due = bills.filter(
-            bill => bill.date.getMonth() === month && bill.date.getFullYear() === year
-        );
-        renderSummary(due);
-        renderBillCards();
+        const bills = records.map(record => {
+            const date = monthlyBillDueDate(record.Date, today) || new Date(record.Date + "T00:00:00");
+            return {
+                id: record.BillID,
+                name: record.Name,
+                firstDue: record.Date,
+                date,
+                payment: payments.get(record.BillID + ":" + localDateKey(date)),
+                category: record.Category,
+                vendor: record.Vendor,
+                amount: record.Amount === null ? null : Number(record.Amount),
+                notes: record.Notes
+            };
+        });
+        const due = bills.filter(bill => bill.date < nextMonth);
+        renderSummary(bills, due);
+        renderBillCards(bills);
         renderBillSchedule(due);
     }
 
     // --- Open and close the form ---
-    document.getElementById("addBillButton").addEventListener("click", function () {
+    addButton.addEventListener("click", function () {
         form.reset();
         updateCategoryInput();
         updateAmountMode();
@@ -182,69 +211,63 @@ function setupMonthlyBillsPage() {
         if (event.target === modal) hideModal();
     });
 
-    // --- Add a bill to the preview ---
-    form.addEventListener("submit", function (event) {
+    // --- Save a bill. Supabase sets UserID from the authenticated session. ---
+    form.addEventListener("submit", async function (event) {
         event.preventDefault();
+        if (submitButton.disabled) return;
 
-        // Construct a local date. The month index starts at zero.
-        const dateParts = document.getElementById("billDate").value.split("-").map(Number);
-        const date = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
-        const amount = fixedAmountToggle.checked ? Number(amountInput.value) : null;
-        if (
-            !Number.isFinite(date.getTime()) ||
-            (amount !== null && (!Number.isFinite(amount) || amount <= 0))
-        )
-            return;
-        const selectedCategory =
-            categorySelect.value === "Others" ? otherCategoryInput.value.trim() : categorySelect.value;
-        if (!selectedCategory) {
-            otherCategoryInput.focus();
+        const bill = {
+            Name: getValue("billName"),
+            Date: getValue("billDate"),
+            Category: categorySelect.value === "Others" ? otherCategoryInput.value.trim() : categorySelect.value,
+            Amount: fixedAmountToggle.checked ? amountInput.valueAsNumber : null,
+            Vendor: getValue("billVendor"),
+            Notes: getValue("billNotes") || null
+        };
+        if (!bill.Name || !bill.Category || !bill.Vendor || !isValidDateInput(bill.Date)) {
+            await showMessage("warning", "Check bill details", "Enter a name, due date, category and vendor.");
             return;
         }
-        bills.push({
-            name: document.getElementById("billName").value.trim(),
-            date,
-            category: selectedCategory,
-            amount,
-            vendor: document.getElementById("billVendor").value.trim(),
-            notes: document.getElementById("billNotes").value.trim()
-        });
-        renderBills();
+        setButtonLoading(submitButton, true, "Saving...");
+        try {
+            if (!(await confirmTransactionSession(user.id))) return;
+            const { data, error } = await db
+                .from("MonthlyBills")
+                .insert(bill)
+                .select("BillID,Name,Date,Category,Amount,Vendor,Notes")
+                .single();
+            if (error) throw error;
+            records.push(data);
+        } catch (error) {
+            logError("SAVE MONTHLY BILL", error);
+            await showMessage("error", "Bill not saved", error.message || "Check your connection and try again.");
+            return;
+        } finally {
+            setButtonLoading(submitButton, false);
+        }
         hideModal();
+        renderBills();
     });
 
-    // --- Schedule and mobile menu ---
+    // --- Schedule and keyboard controls ---
     document.getElementById("toggleBillSchedule").addEventListener("click", function () {
         toggleSchedule(this, schedule);
     });
 
-    function dismissSidebar() {
-        sidebar.classList.remove("open");
-        backdrop.classList.remove("visible");
-        document.body.classList.remove("no-scroll");
-        openSidebar.setAttribute("aria-expanded", "false");
-    }
-    openSidebar.addEventListener("click", function () {
-        sidebar.classList.add("open");
-        backdrop.classList.add("visible");
-        document.body.classList.add("no-scroll");
-        this.setAttribute("aria-expanded", "true");
-        closeSidebarButton.focus();
-    });
-    closeSidebarButton.addEventListener("click", dismissSidebar);
-    backdrop.addEventListener("click", dismissSidebar);
-    sidebar.querySelectorAll("a.nav-link").forEach(link => link.addEventListener("click", dismissSidebar));
-
-    // Escape dismisses any open bill form and sidebar.
     document.addEventListener("keydown", event => {
-        if (event.key === "Escape") {
-            if (!modal.hidden) hideModal();
-            if (sidebar.classList.contains("open")) dismissSidebar();
+        if (event.key === "Escape" && !modal.hidden && !isMessageOpen()) hideModal();
+    });
+
+    renderBills();
+    addButton.disabled = false;
+    window.addEventListener("pageshow", event => {
+        if (event.persisted) window.location.reload();
+    });
+    db.auth.onAuthStateChange((event, session) => {
+        if (event === "SIGNED_OUT" || (session && session.user.id !== user.id)) {
+            window.location.replace("../Login/Login.html");
         }
     });
-
-    // Show the empty preview until the user adds a bill.
-    renderBills();
 }
 
 // Start after the page elements are ready.

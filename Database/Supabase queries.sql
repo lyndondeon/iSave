@@ -50,6 +50,7 @@ create table if not exists public."BankAccounts" (
     "created_at" timestamptz not null default now()
 );
 
+-- Loan terms for each borrower
 create table if not exists public."Loans" (
     "LoanID" uuid primary key default gen_random_uuid(),
     "UserID" uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -61,6 +62,7 @@ create table if not exists public."Loans" (
     "created_at" timestamptz not null default now()
 );
 
+-- One row per scheduled installment
 create table if not exists public."LoanPaymentSchedules" (
     "ScheduleID" uuid primary key default gen_random_uuid(),
     "UserID" uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -71,6 +73,7 @@ create table if not exists public."LoanPaymentSchedules" (
     unique ("ScheduleID", "LoanID", "UserID")
 );
 
+-- Payments made against a loan or installment
 create table if not exists public."LoanPayments" (
     "PaymentID" uuid primary key default gen_random_uuid(),
     "UserID" uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -106,6 +109,7 @@ begin
 end;
 $$;
 
+-- Indexes for loans, schedules and payments
 create index if not exists loan_user_status_idx on public."Loans" ("UserID", "Status");
 create index if not exists loan_schedule_user_due_idx on public."LoanPaymentSchedules" ("UserID", "DueDate");
 create index if not exists loan_payment_user_idx on public."LoanPayments" ("UserID", "LoanID");
@@ -117,6 +121,7 @@ alter table public."Transactions"
 -- Loan payments are not associated with either payroll cutoff.
 alter table public."Transactions" alter column "Payroll" drop not null;
 
+-- Row-level access for the signed-in user
 alter table public."Transactions" enable row level security;
 alter table public."BankAccounts" enable row level security;
 alter table public."Loans" enable row level security;
@@ -158,6 +163,7 @@ alter table public."Loans"
     add column if not exists "MonthlyAmount" numeric(14,2),
     add column if not exists "MonthlyRequired" boolean;
 
+-- Fill gaps in older loan records using their existing schedules.
 update public."Loans" l
 set "DueDay" = coalesce(
         l."DueDay",
@@ -190,6 +196,7 @@ alter table public."Loans"
     alter column "MonthlyRequired" set default false,
     alter column "MonthlyRequired" set not null;
 
+-- Loan ownership and data checks
 do $$
 begin
     if not exists (select 1 from pg_constraint where conrelid = 'public."Loans"'::regclass and conname = 'loans_loan_user_unique') then
@@ -208,6 +215,7 @@ begin
 end;
 $$;
 
+-- Number the installments for each loan.
 alter table public."LoanPaymentSchedules"
     add column if not exists "PeriodNumber" integer;
 
@@ -256,6 +264,7 @@ begin
 end;
 $$;
 
+-- Link payments to their transaction history.
 alter table public."Transactions"
     add column if not exists "TransactionID" uuid default gen_random_uuid();
 
@@ -336,12 +345,14 @@ begin
 end;
 $$;
 
+-- Allow signed-in users to read loans and schedules. The functions below handle writes.
 revoke insert, update, delete on public."Loans", public."LoanPaymentSchedules" from authenticated;
 grant select on public."Loans", public."LoanPaymentSchedules" to authenticated;
 
 -- Loan creation and payment writes are only available through these
 -- authenticated, ownership-checking, atomic database functions.
 
+-- Initial version of loan creation and scheduling
 create or replace function public.create_loan_with_schedule(
     p_name text,
     p_original_amount numeric,
@@ -412,6 +423,7 @@ begin
 end;
 $$;
 
+-- Initial version of loan payments
 create or replace function public.record_loan_payment(
     p_loan_id uuid,
     p_schedule_id uuid,
@@ -510,6 +522,7 @@ begin
 end;
 $$;
 
+-- Initial version of payroll deposits
 create or replace function public.record_payroll_transaction(
     p_bank_account_id uuid,
     p_amount numeric,
@@ -559,6 +572,7 @@ begin
 end;
 $$;
 
+-- Permissions for these initial functions
 revoke all on function public.create_loan_with_schedule(text, numeric, numeric, text, date, integer, boolean) from public;
 grant execute on function public.create_loan_with_schedule(text, numeric, numeric, text, date, integer, boolean) to authenticated;
 revoke all on function public.record_loan_payment(uuid, uuid, uuid, numeric, date) from public;
@@ -589,6 +603,7 @@ alter table public."Transactions"
 alter table public."Transactions"
     alter column "Payroll" drop not null;
 
+-- Record an expense paid in cash or through a bank account.
 create or replace function public.record_expense_transaction(
     p_amount numeric,
     p_date date,
@@ -681,6 +696,7 @@ commit;
 -- are committed together.
 begin;
 
+-- Account and transaction fields for the current forms
 alter table public."BankAccounts"
     add column if not exists "Vendor" text,
     add column if not exists "OperationID" uuid;
@@ -695,6 +711,7 @@ alter table public."Transactions"
     add column if not exists "PaymentSource" text,
     add column if not exists "Notes" text;
 
+-- Check for existing duplicate names before adding unique indexes.
 do $$
 begin
     if exists (
@@ -719,6 +736,7 @@ create unique index if not exists transactions_operation_unique_idx
 create index if not exists transactions_user_date_idx
     on public."Transactions" ("UserID", "Date" desc);
 
+-- Classify transaction rows that predate the Type column.
 update public."Transactions"
 set "Type" = coalesce(
         "Type",
@@ -755,16 +773,23 @@ set "Type" = coalesce(
              else null end
     );
 
+-- Replace the earlier versions with functions that accept an operation ID.
 drop function if exists public.create_loan_with_schedule(text, numeric, numeric, text, date, integer, boolean);
 drop function if exists public.record_loan_payment(uuid, uuid, uuid, numeric, date);
 drop function if exists public.record_payroll_transaction(uuid, numeric, date);
 drop function if exists public.record_expense_transaction(numeric, date, text, text, text, text, uuid, text);
 
+-- Loan category update | Start
+alter table public."Loans" add column if not exists "Category" text;
+drop function if exists public.create_loan_with_schedule(text, numeric, numeric, text, date, integer, boolean, uuid);
+
+-- Loans | Create the loan and its scheduled installments.
 create or replace function public.create_loan_with_schedule(
     p_name text,
     p_original_amount numeric,
     p_monthly_amount numeric,
     p_vendor text,
+    p_category text,
     p_date_of_loan date,
     p_duration_months integer,
     p_monthly_required boolean,
@@ -791,6 +816,11 @@ begin
 
     if p_name is null or length(trim(p_name)) not between 1 and 100 then raise exception 'Enter a loan name (up to 100 characters)'; end if;
     if p_vendor is null or length(trim(p_vendor)) not between 1 and 100 then raise exception 'Enter a vendor (up to 100 characters)'; end if;
+    if p_category is null or trim(p_category) not in (
+        'Personal Loan', 'Salary Loan', 'Housing Loan', 'Auto Loan', 'Motorcycle Loan',
+        'Credit Card', 'Buy Now, Pay Later', 'Gadget Loan', 'Appliance Loan',
+        'Business Loan', 'Emergency Loan', 'Educational Loan', 'Informal Loan', 'Others'
+    ) then raise exception 'Select a loan category'; end if;
     if p_original_amount is null or p_original_amount <= 0 or p_original_amount <> round(p_original_amount, 2) then
         raise exception 'Loan amount must be positive and use no more than two decimal places';
     end if;
@@ -808,11 +838,11 @@ begin
 
     v_due_day := extract(day from p_date_of_loan)::integer;
     insert into public."Loans" (
-        "UserID", "Name", "Type", "Vendor", "OriginalAmount", "Status",
+        "UserID", "Name", "Type", "Vendor", "Category", "OriginalAmount", "Status",
         "DateOfLoan", "DueDay", "DurationMonths", "MonthlyAmount", "MonthlyRequired"
     ) values (
         v_user_id, trim(p_name), case when p_monthly_required then 'Installment' else 'Flexible' end,
-        trim(p_vendor), p_original_amount, 'active', p_date_of_loan, v_due_day,
+        trim(p_vendor), trim(p_category), p_original_amount, 'active', p_date_of_loan, v_due_day,
         p_duration_months, p_monthly_amount, p_monthly_required
     ) returning "LoanID" into v_loan_id;
 
@@ -841,6 +871,11 @@ begin
 end;
 $$;
 
+revoke all on function public.create_loan_with_schedule(text, numeric, numeric, text, text, date, integer, boolean, uuid) from public;
+grant execute on function public.create_loan_with_schedule(text, numeric, numeric, text, text, date, integer, boolean, uuid) to authenticated;
+-- Loan category update | End
+
+-- Loan payment | Record the payment and update the funding account.
 create or replace function public.record_loan_payment(
     p_loan_id uuid,
     p_schedule_id uuid,
@@ -945,23 +980,11 @@ begin
 end;
 $$;
 
--- Payroll | Store the selected cutoff instead of calculating it from the date.
-alter table public."Transactions"
-    alter column "Payroll" type text using (
-        case "Payroll"::text when '1' then '1st' when '2' then '2nd' else "Payroll"::text end
-    );
-
-alter table public."Transactions" drop constraint if exists transactions_payroll_cutoff_check;
-alter table public."Transactions" add constraint transactions_payroll_cutoff_check
-    check ("Payroll" in ('1st', '2nd'));
-
-drop function if exists public.record_payroll_transaction(uuid, numeric, date, uuid);
-
+-- Payroll | Deposit income into the selected account.
 create or replace function public.record_payroll_transaction(
     p_bank_account_id uuid,
     p_amount numeric,
     p_date date,
-    p_payroll text,
     p_operation_id uuid
 ) returns uuid
 language plpgsql
@@ -971,6 +994,7 @@ as $$
 declare
     v_user_id uuid := auth.uid();
     v_account public."BankAccounts"%rowtype;
+    v_payroll integer;
     v_transaction_id uuid;
 begin
     if v_user_id is null then raise exception 'Authentication required'; end if;
@@ -978,9 +1002,6 @@ begin
     select "TransactionID" into v_transaction_id from public."Transactions"
     where "UserID" = v_user_id and "OperationID" = p_operation_id;
     if found then return v_transaction_id; end if;
-    if p_payroll is null or p_payroll not in ('1st', '2nd') then
-        raise exception 'Select the first or second payroll cutoff';
-    end if;
     if p_amount is null or p_amount <= 0 or p_amount <> round(p_amount, 2) then
         raise exception 'Payroll amount must be positive and use no more than two decimal places';
     end if;
@@ -989,6 +1010,7 @@ begin
     select * into v_account from public."BankAccounts"
     where "BankAccountID" = p_bank_account_id and "UserID" = v_user_id for update;
     if not found then raise exception 'Payroll destination account not found'; end if;
+    v_payroll := case when extract(day from p_date) >= 26 or extract(day from p_date) <= 10 then 1 else 2 end;
 
     update public."BankAccounts" set "Balance" = "Balance" + p_amount
     where "BankAccountID" = p_bank_account_id and "UserID" = v_user_id;
@@ -997,7 +1019,7 @@ begin
         "UserID", "Date", "Payroll", "Sender", "Amount", "Reciever", "Purpose",
         "Transaction", "BankAccountID", "Category", "Type", "PaymentSource", "OperationID"
     ) values (
-        v_user_id, p_date, p_payroll, 'Payroll', p_amount, v_account."Name",
+        v_user_id, p_date, v_payroll, 'Payroll', p_amount, v_account."Name",
         'Payroll deposit', 'Payroll', p_bank_account_id, 'Payroll', 'Income',
         v_account."Name", p_operation_id
     ) returning "TransactionID" into v_transaction_id;
@@ -1005,10 +1027,7 @@ begin
 end;
 $$;
 
-revoke all on function public.record_payroll_transaction(uuid, numeric, date, text, uuid) from public, anon;
-grant execute on function public.record_payroll_transaction(uuid, numeric, date, text, uuid) to authenticated;
-notify pgrst, 'reload schema';
-
+-- Expenses | Record the expense and any bank withdrawal together.
 create or replace function public.record_expense_transaction(
     p_amount numeric,
     p_date date,
@@ -1080,6 +1099,7 @@ begin
 end;
 $$;
 
+-- Banks | Create an account and record the opening balance.
 create or replace function public.create_bank_account(
     p_name text,
     p_vendor text,
@@ -1141,6 +1161,7 @@ begin
 end;
 $$;
 
+-- Bank transfer | Move funds and record both accounts in the history.
 create or replace function public.record_bank_transfer(
     p_source_account_id uuid,
     p_destination_account_id uuid,
@@ -1207,10 +1228,11 @@ begin
 end;
 $$;
 
-revoke all on function public.create_loan_with_schedule(text, numeric, numeric, text, date, integer, boolean, uuid) from public;
-grant execute on function public.create_loan_with_schedule(text, numeric, numeric, text, date, integer, boolean, uuid) to authenticated;
+-- Permissions for the functions called by the current pages
 revoke all on function public.record_loan_payment(uuid, uuid, uuid, numeric, date, uuid) from public;
 grant execute on function public.record_loan_payment(uuid, uuid, uuid, numeric, date, uuid) to authenticated;
+revoke all on function public.record_payroll_transaction(uuid, numeric, date, uuid) from public;
+grant execute on function public.record_payroll_transaction(uuid, numeric, date, uuid) to authenticated;
 revoke all on function public.record_expense_transaction(numeric, date, text, text, text, text, uuid, text, uuid) from public;
 grant execute on function public.record_expense_transaction(numeric, date, text, text, text, text, uuid, text, uuid) to authenticated;
 revoke all on function public.create_bank_account(text, text, numeric, date, uuid) from public;
@@ -1223,11 +1245,6 @@ commit;
 -- ============================================================================
 -- Other Required SQL Fixes: remove obsolete loan RPC overloads
 -- ============================================================================
--- The application calls the eight-argument function below with a BOOLEAN
--- p_monthly_required and UUID p_operation_id. Remove legacy seven-argument
--- overloads so PostgREST cannot select an ambiguous candidate.
+-- Remove legacy overloads so PostgREST cannot select an ambiguous candidate.
 DROP FUNCTION IF EXISTS public.create_loan_with_schedule(date, integer, numeric, numeric, text, numeric, text);
 DROP FUNCTION IF EXISTS public.create_loan_with_schedule(text, numeric, numeric, text, date, integer, boolean);
-
-REVOKE ALL ON FUNCTION public.create_loan_with_schedule(text, numeric, numeric, text, date, integer, boolean, uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.create_loan_with_schedule(text, numeric, numeric, text, date, integer, boolean, uuid) TO authenticated;

@@ -680,6 +680,10 @@ function getTransactionTitle(transaction) {
         if (sender && receiver) return `Transfer ${sender} to ${receiver}`;
         return "Bank Transfer";
     }
+    if (transaction.BillPayment?.DueDate) {
+        const due = new Date(transaction.BillPayment.DueDate);
+        return `Pay ${transaction.ExpenseName || name} of ${installmentMonthFormat.format(due)}`;
+    }
     if (isLoanTransaction(transaction)) {
         const loanName = getLoanName(transaction);
         if (isNewLoan(transaction)) return loanName ? `Add ${loanName} new loan` : "Add new loan";
@@ -787,6 +791,47 @@ function getTodayDate() {
     return localDateKey(new Date());
 }
 
+// Calendar and Monthly Bills | Read the signed-in user's rows in a stable order.
+async function loadUserRows(userId, table, columns, primaryKey) {
+    const rows = [];
+    const pageSize = 500;
+    while (true) {
+        const { data, error, count } = await db
+            .from(table)
+            .select(columns, { count: "exact" })
+            .eq("UserID", userId)
+            .order(primaryKey)
+            .range(rows.length, rows.length + pageSize - 1);
+        if (error) throw error;
+        rows.push(...data);
+        if (!data.length || rows.length >= count) return rows;
+    }
+}
+
+function loadMonthlyBills(userId) {
+    return loadUserRows(userId, "MonthlyBills", "BillID,Name,Date,Category,Amount,Vendor,Notes", "BillID");
+}
+
+async function loadMonthlyBillPayments(userId) {
+    const rows = await loadUserRows(
+        userId,
+        "MonthlyBillPayments",
+        "TransactionID,BillID,DueDate,PaymentDate,Amount",
+        "TransactionID"
+    );
+    return new Map(rows.map(row => [row.BillID + ":" + row.DueDate, row]));
+}
+
+// Date is the first due date. Always use its original day after a shorter month.
+function monthlyBillDueDate(firstDue, month) {
+    const year = month.getFullYear();
+    const monthIndex = month.getMonth();
+    const lastDay = new Date(year, monthIndex + 1, 0).getDate();
+    const day = Math.min(Number(firstDue.slice(8, 10)), lastDay);
+    const due = new Date(year, monthIndex, day);
+    return localDateKey(due) < firstDue ? null : due;
+}
+
 // Check the calendar date only. Each form decides whether to allow future dates.
 function isValidDateInput(value) {
     const parts = value.split("-").map(Number);
@@ -869,7 +914,7 @@ async function loadTransactionHistory(userId) {
     const fetchPage = offset =>
         db
             .from("Transactions")
-            .select("*,Loan:Loans(Name),Schedule:LoanPaymentSchedules(DueDate)")
+            .select("*,Loan:Loans(Name),Schedule:LoanPaymentSchedules(DueDate),BillPayment:MonthlyBillPayments(DueDate)")
             .eq("UserID", userId)
             .order("created_at", { ascending: false, nullsFirst: false })
             .order("TransactionID", { ascending: false })
@@ -1924,7 +1969,9 @@ function setupLoanPaymentModal(userId, afterPayment) {
 
     function close() {
         const focusTarget =
-            document.getElementById("addTransactionBtn") || document.getElementById("addLoanButton");
+            document.getElementById("addTransactionBtn") ||
+            document.getElementById("addLoanButton") ||
+            document.querySelector('.calendar-day[aria-pressed="true"]');
         closeDialog(modal, focusTarget);
     }
 

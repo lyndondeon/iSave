@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<!-- iSave | Calendar -->
+<html lang="en" class="app-page">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Calendar | iSave</title>
+        <!-- Stylesheets in cascade order -->
+        <link rel="stylesheet" href="../AppBase.css" />
+        <link rel="stylesheet" href="Calendar.CSS" />
+        <link rel="stylesheet" href="../UniversalCSS.css" />
+        <link rel="stylesheet" href="../UniversalResponsive.css" />
+    </head>
+    <body>
+        <div class="app">
+            <!-- Sidebar and mobile menu -->
+            <aside class="sidebar" id="sidebar" aria-label="Main menu">
+                <div class="sidebar-header">
+                    <div class="brand">
+                        <div class="brand-logo" aria-hidden="true">i</div>
+                        <span class="brand-name">iSave</span>
+                    </div>
+                    <button type="button" id="closeSidebar" class="close-sidebar" aria-label="Close menu">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="22"
+                            height="22"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Page links -->
+                <nav class="sidebar-nav">
+                    <a href="../Dashboard/Dashboard.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 10.5 12 3l9 7.5" />
+                            <path d="M5 9.5V21h14V9.5" />
+                        </svg>
+                        Dashboard
+                    </a>
+                    <a href="../Transactions/Transactions.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                        </svg>
+                        Transactions
+                    </a>
+                    <a href="../Loans/Loans.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 3v18h18" />
+                            <path d="M7 15v2M12 10v7M17 6v11" />
+                        </svg>
+                        Loans
+                    </a>
+                    <a href="../MonthlyBills/MonthlyBills.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21V3ZM9 8h6M9 12h4" />
+                        </svg>
+                        Monthly Bills
+                    </a>
+                    <a href="../Calendar/Calendar.HTML" class="nav-link active" aria-current="page">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <rect x="3" y="5" width="18" height="16" rx="2" />
+                            <path d="M16 3v4M8 3v4M3 10h18M8 14h.1M12 14h.1M16 14h.1M8 17h.1M12 17h.1" />
+                        </svg>
+                        Calendar
+                    </a>
+                    <a href="../Banks/Banks.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 10h18M5 10V7l7-4 7 4v3M5 10v9m4-9v9m6-9v9m4-9v9M3 21h18" />
+                        </svg>
+                        Banks
+                    </a>
+                    <button type="button" id="calendarSettings" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+                        </svg>
+                        Settings
+                    </button>
+                </nav>
+
+                <!-- Log out and savings reminder -->
+                <div class="sidebar-footer">
+                    <button type="button" id="logoutButton" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <path d="m16 17 5-5-5-5M21 12H9" />
+                        </svg>
+                        Log out
+                    </button>
+                    <p class="sidebar-quote">"Small steps today, big savings tomorrow."</p>
+                </div>
+            </aside>
+
+            <!-- Backdrop for the mobile menu -->
+            <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+            <div class="main-area">
+                <!-- Page title and user profile -->
+                <header class="topbar">
+                    <button
+                        type="button"
+                        id="openSidebar"
+                        class="hamburger"
+                        aria-label="Open menu"
+                        aria-controls="sidebar"
+                        aria-expanded="false"
+                    >
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="22"
+                            height="22"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M3 6h18M3 12h18M3 18h18" />
+                        </svg>
+                    </button>
+                    <div class="page-title">
+                        <h1>Calendar</h1>
+                        <p>Personal finance manager</p>
+                    </div>
+                    <div class="topbar-right">
+                        <span class="system-label">Personal database</span>
+                        <div class="user-avatar" id="userAvatar" aria-hidden="true">U</div>
+                    </div>
+                </header>
+
+                <!-- Calendar month and navigation -->
+                <main class="main-content calendar-content" aria-busy="true">
+                    <p class="calendar-empty" id="calendarMessage" role="status">Loading your payment calendar...</p>
+                    <section class="loans-intro calendar-intro">
+                        <div>
+                            <h2 id="calendarMonth" aria-live="polite"></h2>
+                            <p>Monthly bills and loan installments</p>
+                        </div>
+                        <div class="calendar-navigation">
+                            <button type="button" class="button button-secondary" id="previousMonth" aria-label="Previous month">
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M15 6l-6 6 6 6" />
+                                </svg>
+                            </button>
+                            <button type="button" class="button button-secondary" id="nextMonth" aria-label="Next month">
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M9 6l6 6-6 6" />
+                                </svg>
+                            </button>
+                            <button type="button" class="button button-primary" id="calendarToday">
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <rect x="3" y="5" width="18" height="16" rx="2" />
+                                    <path d="M16 3v4M8 3v4M3 10h18M10 14h4v3h-4z" />
+                                </svg>
+                                Today
+                            </button>
+                        </div>
+                    </section>
+
+                    <!-- Monthly payment totals -->
+                    <section class="loan-summary-grid" aria-label="Monthly payment summary">
+                        <button type="button" class="loan-metric" data-summary="all">
+                            <span>Monthly total</span>
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="3" y="5" width="18" height="16" rx="2" />
+                                <path d="M16 3v4M8 3v4M3 10h18M8 14h.1M12 14h.1M16 14h.1M8 17h.1M12 17h.1" />
+                            </svg>
+                            <strong></strong>
+                            <small></small>
+                        </button>
+                        <button type="button" class="loan-metric" data-summary="paid">
+                            <span>Paid</span>
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9.5" />
+                                <path d="M7.8 12l3 3 5.7-6" />
+                            </svg>
+                            <strong></strong>
+                            <small></small>
+                        </button>
+                        <button type="button" class="loan-metric" data-summary="remaining">
+                            <span>Remaining</span>
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9.5" />
+                                <path d="M12 6.5v6l3.8 2.5" />
+                            </svg>
+                            <strong></strong>
+                            <small></small>
+                        </button>
+                        <button type="button" class="loan-metric" data-summary="overdue">
+                            <span>Overdue</span>
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9.5" />
+                                <path d="M12 7v6m0 3.6h.01" />
+                            </svg>
+                            <strong></strong>
+                            <small></small>
+                        </button>
+                    </section>
+
+                    <!-- Payment calendar and list -->
+                    <div class="calendar-layout">
+                        <section class="loan-panel calendar-panel" aria-labelledby="calendarTitle">
+                            <div class="loan-panel-header">
+                                <h3 id="calendarTitle">
+                                    <span class="calendar-long-title">Payment calendar</span>
+                                    <span class="calendar-short-title">Due dates</span>
+                                </h3>
+                                <div class="calendar-controls">
+                                    <div class="calendar-views" role="group" aria-label="Calendar view">
+                                        <button type="button" id="monthView" aria-label="Month" aria-pressed="true">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                                <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
+                                            </svg>
+                                            <span>Month</span>
+                                        </button>
+                                        <button type="button" id="listView" aria-label="List" aria-pressed="false">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                                            </svg>
+                                            <span>List</span>
+                                        </button>
+                                    </div>
+                                    <div class="calendar-filter">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M3 7h6m4 0h8M3 17h11m4 0h3" />
+                                            <circle cx="11" cy="7" r="2" />
+                                            <circle cx="16" cy="17" r="2" />
+                                        </svg>
+                                        <select id="paymentFilter" class="input" aria-label="Payment type">
+                                            <option value="all">All types</option>
+                                            <option value="bill">Bills</option>
+                                            <option value="loan">Loans</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="monthPanel">
+                                <div class="calendar-week" aria-hidden="true">
+                                    <span>Sun</span>
+                                    <span>Mon</span>
+                                    <span>Tue</span>
+                                    <span>Wed</span>
+                                    <span>Thu</span>
+                                    <span>Fri</span>
+                                    <span>Sat</span>
+                                </div>
+                                <div class="calendar-days" id="calendarDays" aria-labelledby="calendarMonth"></div>
+                                <div class="calendar-legend">
+                                    <span data-status="paid">Paid</span>
+                                    <span data-status="today">Due today</span>
+                                    <span data-status="upcoming">Upcoming</span>
+                                    <span data-status="overdue">Overdue</span>
+                                </div>
+                            </div>
+                            <div id="calendarList" hidden></div>
+                        </section>
+
+                        <!-- Selected date and next payments -->
+                        <div class="calendar-agenda">
+                            <section class="loan-panel calendar-selected" aria-live="polite">
+                                <div class="loan-panel-header">
+                                    <h3 id="selectedDate"></h3>
+                                    <span id="calendarTodayLabel" class="calendar-today-label">Today</span>
+                                </div>
+                                <div id="selectedPayments"></div>
+                                <div class="calendar-day-total">
+                                    <span id="dayTotalLabel"></span>
+                                    <strong id="dayTotal"></strong>
+                                </div>
+                            </section>
+                            <section class="loan-panel calendar-upcoming">
+                                <div class="loan-panel-header">
+                                    <h3>Up next</h3>
+                                    <button type="button" id="viewUpcoming">
+                                        View all
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M4 12h16M14 6l6 6-6 6" />
+                                        </svg>
+                                    </button>
+                                    <button type="button" id="toggleUpcoming" aria-expanded="false" aria-controls="upcomingPayments">
+                                        <span></span>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M6 9l6 6 6-6" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div id="upcomingPayments"></div>
+                            </section>
+                        </div>
+                    </div>
+                </main>
+
+                <!-- Footer -->
+                <footer class="footer">
+                    <span>iSave Database Management System</span>
+                    <span>Simple. Organized. Secure.</span>
+                </footer>
+            </div>
+        </div>
+
+        <!-- Calendar details and bill payments -->
+        <dialog class="transaction-modal calendar-dialog" id="calendarDialog" aria-labelledby="dialogTitle">
+            <div class="modal-header">
+                <div>
+                    <h2 id="dialogTitle"></h2>
+                    <p id="dialogCaption"></p>
+                </div>
+                <button type="button" class="modal-close" id="closeCalendarDialog" aria-label="Close">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M18 6 6 18M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <form class="transaction-form" id="calendarForm">
+                <div class="form-body" id="dialogBody"></div>
+                <div class="modal-actions">
+                    <button type="button" class="button button-secondary" id="cancelCalendarDialog">Close</button>
+                    <button type="submit" class="button button-primary" id="confirmCalendarDialog"></button>
+                </div>
+            </form>
+        </dialog>
+
+        <!-- Record a loan payment -->
+        <div class="modal-overlay" id="loanPaymentModal" hidden>
+            <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="loanPaymentTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="loanPaymentTitle">Pay Loan</h2>
+                        <p>Record a payment toward your loan.</p>
+                    </div>
+                    <button type="button" class="modal-close" id="closeLoanPayment" aria-label="Close">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="20"
+                            height="20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <form id="loanPaymentForm" class="transaction-form" novalidate>
+                    <div class="form-body loan-payment-fields">
+                        <!-- Payment date, account and loan -->
+                        <div class="form-group">
+                            <div class="date-label-row">
+                                <label for="loanPaymentDate">Date</label>
+                                <label class="toggle">
+                                    <input type="checkbox" id="loanPaymentTodayToggle" checked />
+                                    <span class="toggle-track" aria-hidden="true"></span>
+                                    Today
+                                </label>
+                            </div>
+                            <input id="loanPaymentDate" class="input" type="date" disabled required />
+                            <p class="field-hint" id="loanPaymentDateHint">Using today's date.</p>
+                        </div>
+                        <div class="form-group">
+                            <label for="payInAccount">Pay In</label>
+                            <select id="payInAccount" class="input" required>
+                                <option value="">Loading accounts...</option>
+                            </select>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="paymentLoanSelect">Vendor</label>
+                            <select id="paymentLoanSelect" class="input" required>
+                                <option value="">Select a loan</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="paymentMonthGroup">
+                            <label for="paymentMonthSelect">Month of Payment</label>
+                            <select id="paymentMonthSelect" class="input">
+                                <option value="">Select a month</option>
+                            </select>
+                        </div>
+
+                        <!-- Payment amount and remaining balance -->
+                        <div class="form-group">
+                            <div class="date-label-row">
+                                <label for="loanPaymentAmount">Amount</label>
+                                <label class="toggle">
+                                    <input type="checkbox" id="autoPaymentToggle" />
+                                    <span class="toggle-track" aria-hidden="true"></span>
+                                    Use amount due
+                                </label>
+                            </div>
+                            <div class="amount-field">
+                                <span aria-hidden="true">₱</span>
+                                <input
+                                    id="loanPaymentAmount"
+                                    class="input"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    inputmode="decimal"
+                                    required
+                                />
+                            </div>
+                            <p class="field-hint" id="paymentAmountHint"></p>
+                        </div>
+                        <div class="form-group">
+                            <label for="paymentLoanBalance">Remaining loan balance</label>
+                            <input id="paymentLoanBalance" class="input" disabled />
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="loanAdjustment">Penalty / Adjustment</label>
+                            <input id="loanAdjustment" class="input" value="₱0.00" disabled />
+                            <p class="field-hint">
+                                No adjustment is applied. Payments reduce the loan by the amount paid.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="button button-secondary" id="cancelLoanPayment">
+                            Cancel
+                        </button>
+                        <button type="submit" class="button button-primary" id="proceedLoanPayment">
+                            Record Payment
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Supabase client and shared functions -->
+        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+        <script src="../UniversalJS.js"></script>
+        <script src="Calendar.JS"></script>
+    </body>
+</html>

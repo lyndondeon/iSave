@@ -585,6 +585,352 @@
     }
 }
 
+/* Calendar | Narrow laptops and tablets */
+@media (max-width: 1180px) {
+    .calendar-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .calendar-agenda {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+    }
+
+    .calendar-selected {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .calendar-day-total {
+        margin-top: auto;
+    }
+
+    .calendar-content .loan-metric {
+        padding-inline: 14px;
+    }
+
+    .calendar-content .loan-metric svg {
+        right: 10px;
+        width: 26px;
+        height: 26px;
+        padding: 5px;
+    }
+}
+
+@media (max-width: 960px) {
+    .calendar-content {
+        gap: 20px;
+    }
+
+    .main-content.calendar-content {
+        padding-block: 20px;
+    }
+
+    .calendar-content .loan-summary-grid {
+        gap: 14px;
+    }
+
+    .calendar-content .loan-metric {
+        padding: 12px 20px;
+    }
+
+    .calendar-content .loan-metric svg {
+        right: 16px;
+        width: 32px;
+        height: 32px;
+        padding: 7px;
+    }
+
+    .calendar-content .loan-metric strong {
+        font-size: 26px;
+    }
+
+    .calendar-day {
+        min-height: 70px;
+        padding: 2px 5px;
+    }
+
+    .day-payment {
+        min-height: 18px;
+        padding-block: 1px;
+    }
+
+    .calendar-panel .loan-panel-header {
+        padding-block: 15px;
+    }
+
+    .calendar-agenda .calendar-row {
+        min-height: 54px;
+    }
+
+    .calendar-selected .calendar-row {
+        min-height: 78px;
+    }
+}
+
+/* Calendar | Phone date markers and collapsible upcoming payments */
+@media (max-width: 720px) {
+    .main-content.calendar-content {
+        gap: 16px;
+        padding: 18px 16px 12px;
+    }
+
+    .calendar-content + .footer {
+        flex-direction: column;
+    }
+
+    .calendar-content .calendar-intro {
+        flex-direction: row;
+        gap: 6px;
+        min-height: 46px;
+    }
+
+    .calendar-intro h2 {
+        font-size: clamp(16px, 5.5vw, 22px);
+    }
+
+    .calendar-intro p,
+    .calendar-navigation svg:not(.button-secondary svg),
+    .calendar-long-title,
+    .calendar-views span,
+    .calendar-filter svg,
+    .calendar-content #viewUpcoming,
+    .calendar-day[aria-current="date"] .day-number::after,
+    .day-payment span,
+    .day-payment::before {
+        display: none;
+    }
+
+    .calendar-navigation {
+        gap: 6px;
+    }
+
+    .calendar-navigation .button {
+        height: 38px;
+        font-size: 13px;
+        padding: 0 13px;
+    }
+
+    .calendar-navigation .button-secondary {
+        width: 36px;
+        padding: 0;
+    }
+
+    .calendar-content .loan-summary-grid {
+        gap: 10px;
+    }
+
+    .calendar-content .loan-metric {
+        padding: 10px 13px;
+    }
+
+    .calendar-content .loan-metric svg {
+        top: 12px;
+        right: 13px;
+        background: transparent;
+        width: 16px;
+        height: 16px;
+        padding: 0;
+    }
+
+    .calendar-content .loan-metric strong {
+        font-size: clamp(18px, 5.3vw, 22px);
+        margin: 2px 0 0;
+    }
+
+    .calendar-content .loan-metric > span,
+    .calendar-content .loan-metric small {
+        font-size: 12px;
+    }
+
+    .calendar-layout {
+        gap: 16px;
+    }
+
+    .calendar-content .loan-panel-header {
+        padding: 12px 15px;
+        min-height: 56px;
+    }
+
+    .calendar-content .loan-panel-header h3 {
+        font-size: 16px;
+    }
+
+    .calendar-short-title {
+        display: inline;
+    }
+
+    .calendar-controls {
+        gap: 8px;
+    }
+
+    .calendar-views button {
+        width: 38px;
+    }
+
+    .calendar-filter select.input {
+        min-width: 93px;
+        padding: 0 24px 0 11px;
+        height: 34px;
+        background-position: right 8px center;
+    }
+
+    #monthPanel {
+        padding: 0 9px;
+    }
+
+    .calendar-week {
+        font-size: 11px;
+        line-height: 32px;
+    }
+
+    .calendar-days {
+        background: transparent;
+        border: none;
+        gap: 0;
+    }
+
+    .calendar-day {
+        position: relative;
+        min-height: 44px;
+        padding: 29px 0 0;
+        flex-direction: row;
+        justify-content: center;
+        gap: 3px;
+        font-size: 14px;
+        border-radius: 11px;
+    }
+
+    .calendar-day .day-number,
+    .calendar-day[aria-current="date"] .day-number {
+        position: absolute;
+        top: 4px;
+        left: 50%;
+        transform: translateX(-50%);
+        margin: 0;
+    }
+
+    .calendar-day[aria-pressed="true"] {
+        color: white;
+        background: var(--brand-dark);
+        border-radius: 11px;
+        box-shadow: none;
+    }
+
+    .calendar-day[aria-pressed="true"] .day-number {
+        font-weight: 800;
+    }
+
+    .day-payment {
+        min-height: 0;
+        height: 6px;
+        width: 6px;
+        padding: 0;
+        border-radius: 50%;
+        background: var(--dot);
+    }
+
+    .calendar-day[aria-pressed="true"] .day-payment {
+        background: var(--wash);
+    }
+
+    .calendar-day[aria-pressed="true"] [data-status="today"] {
+        background: #ffce77;
+    }
+
+    .day-more {
+        align-self: flex-start;
+        padding: 0;
+        color: inherit;
+        font-size: 0;
+    }
+
+    .day-more::before {
+        content: "+";
+        display: block;
+        font-size: 11px;
+        line-height: 6px;
+    }
+
+    .calendar-legend {
+        gap: clamp(8px, 5vw, 23px);
+        min-height: 44px;
+        margin: 0 5px;
+        font-size: 11px;
+        border-top: 1px solid var(--border);
+    }
+
+    .calendar-agenda {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .calendar-row {
+        padding: 0 16px;
+    }
+
+    .calendar-agenda .calendar-row {
+        min-height: 62px;
+    }
+
+    .calendar-day-total {
+        padding: 11px 16px;
+    }
+
+    .calendar-content #toggleUpcoming {
+        display: flex;
+    }
+
+    #toggleUpcoming[aria-expanded="true"] svg {
+        transform: rotate(180deg);
+    }
+
+    .calendar-upcoming:not(.expanded) #upcomingPayments {
+        display: none;
+    }
+
+    .calendar-upcoming:not(.expanded) .loan-panel-header {
+        border-bottom: none;
+    }
+
+    .transaction-modal.calendar-dialog {
+        width: 100%;
+        max-width: none;
+        margin-bottom: 0;
+    }
+
+    .calendar-dialog .form-body {
+        padding-inline: 16px;
+    }
+}
+
+@media (max-width: 400px) {
+    .main-content.calendar-content {
+        padding-inline: clamp(10px, 4vw, 16px);
+    }
+
+    .calendar-panel .loan-panel-header {
+        padding-inline: clamp(9px, 10vw - 23px, 15px);
+    }
+
+    .calendar-views button {
+        width: clamp(32px, 10vw, 38px);
+    }
+
+    .calendar-content .loan-metric small {
+        font-size: clamp(10px, 3vw, 12px);
+    }
+
+    .calendar-legend {
+        justify-content: space-between;
+        gap: 0;
+    }
+
+    .calendar-legend span {
+        gap: 4px;
+    }
+}
+
 /* Reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
     :where(.app-page, .app-page *),
