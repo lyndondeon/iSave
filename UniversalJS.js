@@ -513,39 +513,50 @@ function hasExtraDecimals(amount) {
     return Math.abs(amount * 100 - toCents(amount)) > 0.000001;
 }
 
-function loanPaidCents(loanId, payments) {
-    return payments
-        .filter(payment => payment.LoanID === loanId)
-        .reduce((sum, payment) => sum + toCents(payment.Amount), 0);
+function loanPayableCents(loan) {
+    // Older loans do not have stored interest terms. Keep their original payment limit.
+    return toCents(loan.TotalPayable ?? loan.OriginalAmount);
 }
 
-function schedulePaidCents(scheduleId, payments) {
+function loanPaidCents(loan, payments) {
     return payments
-        .filter(payment => payment.ScheduleID === scheduleId)
+        .filter(payment => payment.LoanID === loan.LoanID)
+        .reduce((sum, payment) => sum + toCents(payment.Amount), toCents(loan.PreviouslyPaid || 0));
+}
+
+function schedulePaidCents(schedule, payments) {
+    if (schedule.completedBeforeImport) return toCents(schedule.AmountDue);
+    return payments
+        .filter(payment => payment.ScheduleID === schedule.ScheduleID)
         .reduce((sum, payment) => sum + toCents(payment.Amount), 0);
 }
 
 function loanRemainingCents(loan, payments) {
-    const paid = loanPaidCents(loan.LoanID, payments);
-    return Math.max(0, toCents(loan.OriginalAmount) - paid);
+    return Math.max(0, loanPayableCents(loan) - loanPaidCents(loan, payments));
 }
 
 function scheduleRemainingCents(schedule, payments) {
-    const paid = schedulePaidCents(schedule.ScheduleID, payments);
-    return Math.max(0, toCents(schedule.AmountDue) - paid);
+    return Math.max(0, toCents(schedule.AmountDue) - schedulePaidCents(schedule, payments));
 }
 
-// Transfers move money between accounts and do not count as income or expenses.
+// Only real cash movements affect the net. Borrowed funds are separate from earned income.
 function getTransactionTotals(transactions) {
     let income = 0;
     let expenses = 0;
+    let proceeds = 0;
     for (const transaction of transactions) {
         const type = getTransactionType(transaction);
-        const amount = Number(transaction.Amount) || 0;
+        const amount = toCents(transaction.Amount) || 0;
         if (type === "income") income += amount;
         if (type === "expenses") expenses += amount;
+        if (type === "proceeds") proceeds += amount;
     }
-    return { income, expenses };
+    return {
+        income: income / 100,
+        expenses: expenses / 100,
+        proceeds: proceeds / 100,
+        net: (income + proceeds - expenses) / 100
+    };
 }
 
 // --- Table columns ---
@@ -617,16 +628,13 @@ function formatTransactionDate(value) {
 // Older entries may have a transaction name but no Type column.
 function getTransactionType(transaction) {
     const type = String(transaction.Type || "").toLowerCase();
+    if (type === "loan proceeds") return "proceeds";
+    // Legacy registrations recorded an expense but never moved money.
+    if (isNewLoan(transaction) && isLoanTransaction(transaction)) return "registration";
     if (type === "income" || type === "expenses" || type === "transfer") return type;
     const name = String(transaction.Transaction || "").toLowerCase();
     if (name === "bank transfer") return "transfer";
-    if (
-        name === "expenses" ||
-        name === "loan" ||
-        name.startsWith("pay loan:") ||
-        name.startsWith("add loan:")
-    )
-        return "expenses";
+    if (name === "expenses" || name === "loan" || name.startsWith("pay loan:")) return "expenses";
     return "income";
 }
 
@@ -650,7 +658,7 @@ function isNewLoan(transaction) {
 
 function getLoanName(transaction) {
     const name = String(transaction.Transaction || "").trim();
-    const title = name.match(/^(?:add loan|pay loan):\s*(.+)$/i);
+    const title = name.match(/^(?:add loan|pay loan|loan proceeds):\s*(.+)$/i);
     const purpose = String(transaction.Purpose || "").match(/^loan payment:\s*(.+)$/i);
     return (
         transaction.Loan?.Name ||
@@ -680,13 +688,14 @@ function getTransactionTitle(transaction) {
         if (sender && receiver) return `Transfer ${sender} to ${receiver}`;
         return "Bank Transfer";
     }
+    if (type === "proceeds") return `Loan proceeds · ${getLoanName(transaction)}`;
+    if (type === "registration") return `Loan registered · ${getLoanName(transaction)}`;
     if (transaction.BillPayment?.DueDate) {
         const due = new Date(transaction.BillPayment.DueDate);
         return `Pay ${transaction.ExpenseName || name} of ${installmentMonthFormat.format(due)}`;
     }
     if (isLoanTransaction(transaction)) {
         const loanName = getLoanName(transaction);
-        if (isNewLoan(transaction)) return loanName ? `Add ${loanName} new loan` : "Add new loan";
 
         // The installment can be paid before or after its scheduled month.
         const dueDate = transaction.Schedule?.DueDate;
@@ -704,6 +713,8 @@ function getTransactionTitle(transaction) {
 function getTransactionCategory(transaction) {
     const type = getTransactionType(transaction);
     if (type === "transfer") return "Bank Transfer";
+    if (type === "proceeds") return "Loan Proceeds";
+    if (type === "registration") return "Loan Registration";
     if (isLoanTransaction(transaction)) return "Loan";
     if (type === "expenses") return "Expenses";
     if (isPayroll(transaction)) return "Income";
@@ -714,9 +725,11 @@ function getTransactionCategory(transaction) {
 // The database uses the spelling "Reciever" for the receiving account.
 function getTransactionPaymentSource(transaction, accounts) {
     const account = accounts.get(transaction.BankAccountID);
-    if (isLoanTransaction(transaction) && isNewLoan(transaction)) return getLoanName(transaction) || "—";
+    const type = getTransactionType(transaction);
+    if (type === "proceeds") return account || transaction.Reciever || "—";
+    if (type === "registration") return "No cash movement";
     if (isPayroll(transaction)) return transaction.Reciever || account || transaction.PaymentSource || "—";
-    if (getTransactionType(transaction) === "income" && !isLoanTransaction(transaction)) {
+    if (type === "income" && !isLoanTransaction(transaction)) {
         return account || transaction.PaymentSource || transaction.Reciever || "—";
     }
     return transaction.Sender || account || transaction.PaymentSource || "—";
@@ -806,6 +819,26 @@ async function loadUserRows(userId, table, columns, primaryKey) {
         rows.push(...data);
         if (!data.length || rows.length >= count) return rows;
     }
+}
+
+// Keep the calendar, loan cards and payment dialogs on the same set of terms.
+async function loadLoanData(userId) {
+    const [loans, schedules, payments] = await Promise.all([
+        loadUserRows(
+            userId,
+            "Loans",
+            "LoanID,Name,Vendor,Category,OriginalAmount,MonthlyAmount,MonthlyRequired,Status," +
+                "LoanSource,TotalPayable,PreviouslyPaid,MonthsCompleted,DurationMonths,NetProceeds,InterestRate,TotalFees",
+            "LoanID"
+        ),
+        loadUserRows(userId, "LoanPaymentSchedules", "ScheduleID,LoanID,PeriodNumber,DueDate,AmountDue", "ScheduleID"),
+        loadUserRows(userId, "LoanPayments", "PaymentID,LoanID,ScheduleID,Amount", "PaymentID")
+    ]);
+    const completed = new Map(loans.map(loan => [loan.LoanID, loan.MonthsCompleted || 0]));
+    for (const schedule of schedules) {
+        schedule.completedBeforeImport = schedule.PeriodNumber <= completed.get(schedule.LoanID);
+    }
+    return { loans, schedules, payments };
 }
 
 function loadMonthlyBills(userId) {
@@ -949,13 +982,15 @@ async function loadTransactions(tableBody, userId) {
     const { transactions: data, accounts } = await loadTransactionHistory(userId);
 
     updateRecordCount(data.length);
-    const { income, expenses } = getTransactionTotals(data);
+    const { income, expenses, proceeds, net } = getTransactionTotals(data);
     const totalIncome = document.getElementById("totalIncome");
     const totalExpenses = document.getElementById("totalExpenses");
     const totalNetCashFlow = document.getElementById("totalNetCashFlow");
     if (totalIncome) totalIncome.textContent = formatPeso(income);
     if (totalExpenses) totalExpenses.textContent = formatPeso(expenses);
-    if (totalNetCashFlow) totalNetCashFlow.textContent = formatPeso(income - expenses);
+    if (totalNetCashFlow) totalNetCashFlow.textContent = formatPeso(net);
+    const loanProceeds = document.getElementById("totalLoanProceeds");
+    if (loanProceeds) loanProceeds.textContent = formatPeso(proceeds);
 
     renderTransactionRows(
         tableBody,
@@ -1936,32 +1971,12 @@ function setupLoanPaymentModal(userId, afterPayment) {
 
     // Load the balances and schedules together before enabling payment.
     async function loadPaymentData() {
-        const results = await Promise.all([
-            db
-                .from("Loans")
-                .select(
-                    "LoanID,Name,Vendor,OriginalAmount,MonthlyAmount,DateOfLoan,DueDay,DurationMonths,MonthlyRequired,Status"
-                )
-                .eq("UserID", userId),
-            db
-                .from("LoanPaymentSchedules")
-                .select("ScheduleID,LoanID,PeriodNumber,DueDate,AmountDue")
-                .eq("UserID", userId),
-            db
-                .from("LoanPayments")
-                .select(
-                    "PaymentID,LoanID,ScheduleID,BankAccountID,Amount,PaymentDate,MonthOfPayment,Adjustment"
-                )
-                .eq("UserID", userId),
-            db.from("BankAccounts").select("BankAccountID,Name,Balance").eq("UserID", userId).order("Name")
+        const [data, banks] = await Promise.all([
+            loadLoanData(userId),
+            loadUserRows(userId, "BankAccounts", "BankAccountID,Name,Balance", "BankAccountID")
         ]);
-        for (const result of results) {
-            if (result.error) throw result.error;
-        }
-        loans = results[0].data || [];
-        schedules = results[1].data || [];
-        payments = results[2].data || [];
-        accounts = results[3].data || [];
+        ({ loans, schedules, payments } = data);
+        accounts = banks.sort((a, b) => a.Name.localeCompare(b.Name));
         populateAccounts();
         populateLoans(loanSelect.value);
         updatePaymentFields();

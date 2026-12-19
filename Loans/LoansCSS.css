@@ -16,3 +16,141 @@
     width: 100%;
     margin-top: 16px;
 }
+
+/* Loan type and registration forms */
+#addNewLoanModal .modal-header,
+#addExistingLoanModal .modal-header {
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+}
+
+.loan-choice {
+    display: grid;
+    gap: 4px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    color: var(--brand-dark);
+    background: var(--surface);
+    text-align: left;
+    font-size: 15px;
+}
+
+.loan-choice:hover,
+.loan-choice:focus-visible {
+    border-color: var(--primary);
+    background: var(--brand-tint);
+}
+
+.loan-choice span {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.loan-fees,
+.loan-summary {
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding: 16px;
+    border-radius: var(--radius-md);
+}
+
+.loan-fees {
+    border: 1px solid var(--border);
+}
+
+.loan-fees legend,
+.loan-summary h3 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--brand-dark);
+}
+
+.loan-fees legend {
+    padding: 0 6px;
+}
+
+.loan-fee {
+    margin-top: 12px;
+}
+
+.loan-fee label {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.loan-fee input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--primary);
+}
+
+.loan-fee-inputs {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) 184px;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.loan-fee-inputs .input {
+    min-width: 0;
+    font-size: 13px;
+}
+
+.loan-fee-inputs .input:disabled {
+    background-color: var(--background);
+    cursor: not-allowed;
+}
+
+.loan-summary {
+    background: var(--brand-tint);
+}
+
+.loan-summary dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 12px;
+    font-size: 13px;
+}
+
+.loan-summary dt:first-child,
+.loan-summary dt:first-child + dd,
+.loan-summary p:not(:empty) {
+    margin-top: 8px;
+}
+
+.loan-summary dd {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+
+.loan-summary .loan-balance {
+    color: var(--brand-dark);
+    font-weight: 800;
+}
+
+@media (max-width: 650px) {
+    .loan-fee-inputs .input {
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 520px) {
+    .loan-fee-inputs {
+        grid-template-columns: 72px minmax(0, 1fr);
+    }
+
+    .loan-fee-inputs .fee-mode {
+        grid-column: 1 / -1;
+    }
+
+    .loan-summary dl {
+        grid-template-columns: 1fr minmax(0, auto);
+        overflow-wrap: anywhere;
+    }
+}

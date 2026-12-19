@@ -218,7 +218,7 @@
                         <article class="loan-metric">
                             <span>Total Paid</span>
                             <strong id="loanTotalPaid">₱0.00</strong>
-                            <small>Payment History</small>
+                            <small>Includes payments before registration</small>
                         </article>
                         <article class="loan-metric">
                             <span>Overdue</span>
@@ -291,15 +291,15 @@
             </div>
         </div>
 
-        <!-- Add a loan -->
-        <div class="modal-overlay" id="addLoanModal" hidden>
-            <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="addLoanTitle">
+        <!-- Choose a loan type -->
+        <div class="modal-overlay" id="loanChoiceModal" hidden>
+            <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="loanChoiceTitle">
                 <div class="modal-header">
                     <div>
-                        <h2 id="addLoanTitle">Add Loan</h2>
-                        <p>Enter the loan details and payment terms.</p>
+                        <h2 id="loanChoiceTitle">Add Loan</h2>
+                        <p>Choose how to register this loan.</p>
                     </div>
-                    <button type="button" class="modal-close" id="closeAddLoan" aria-label="Close">
+                    <button type="button" class="modal-close" id="closeLoanChoice" aria-label="Close">
                         <svg
                             viewBox="0 0 24 24"
                             width="20"
@@ -313,7 +313,66 @@
                         </svg>
                     </button>
                 </div>
-                <form id="addLoanForm" class="transaction-form" novalidate>
+                <div class="form-body type-form-body">
+                    <button type="button" class="loan-choice" id="addNewLoan">
+                        <strong>Add New Loan</strong>
+                        <span>Deposit the net proceeds into a registered account.</span>
+                    </button>
+                    <button type="button" class="loan-choice" id="addExistingLoan">
+                        <strong>Add Existing Loan</strong>
+                        <span>Track past installments without changing your bank balance.</span>
+                    </button>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="button button-secondary" id="cancelLoanChoice">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Each form gets its own fee controls. Only checked fees are submitted. -->
+        <template id="loanFeeTemplate">
+            <div class="loan-fee">
+                <label>
+                    <input type="checkbox" />
+                    <span></span>
+                </label>
+                <div class="loan-fee-inputs">
+                    <select class="input fee-unit" disabled>
+                        <option value="peso">₱</option>
+                        <option value="percent">%</option>
+                    </select>
+                    <input class="input" type="number" min="0.01" step="0.01" inputmode="decimal" disabled />
+                    <select class="input fee-mode" disabled>
+                        <option value="upfront">Deduct upfront</option>
+                        <option value="financed">Add to repayment</option>
+                    </select>
+                </div>
+            </div>
+        </template>
+
+        <!-- Add new loan -->
+        <div class="modal-overlay" id="addNewLoanModal" hidden>
+            <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="addNewLoanTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="addNewLoanTitle">Add New Loan</h2>
+                        <p>Enter the original terms and choose a receiving account.</p>
+                    </div>
+                    <button type="button" class="modal-close" id="closeAddNewLoan" aria-label="Close">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="20"
+                            height="20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <form id="addNewLoanForm" class="transaction-form" novalidate>
                     <div class="form-body loan-payment-fields">
                         <!-- Loan details and interest -->
                         <div class="form-group">
@@ -366,13 +425,13 @@
                             </div>
                         </div>
                         <div class="form-group">
-                            <label for="newLoanInterestRate">Interest Rate (%)</label>
+                            <label for="newLoanInterestRate">Monthly Add-on Rate (%)</label>
                             <input
                                 id="newLoanInterestRate"
                                 class="input"
                                 type="number"
                                 min="0"
-                                step="0.01"
+                                step="0.0001"
                                 inputmode="decimal"
                                 value="0"
                                 required
@@ -392,8 +451,8 @@
                                     readonly
                                 />
                             </div>
-                            <p class="field-hint" id="monthlyAmountHint">
-                                Calculated from the amount, interest rate, and duration.
+                            <p class="field-hint" id="newLoanMonthlyHint">
+                                Includes interest and fees added to repayment. Installments can vary by ₱0.01.
                             </p>
                         </div>
                         <div class="form-group">
@@ -407,26 +466,207 @@
                                 class="input"
                                 type="number"
                                 min="1"
+                                max="1200"
                                 step="1"
                                 inputmode="numeric"
                                 required
                             />
                         </div>
-                        <div class="form-group full-width">
+                        <div class="form-group">
+                            <label for="newLoanBank">Send To</label>
+                            <select id="newLoanBank" class="input" required></select>
+                            <p class="field-hint">The account will receive the net proceeds.</p>
+                        </div>
+                        <div class="form-group">
                             <label for="newLoanMonthlyRequired">Monthly Required</label>
                             <select id="newLoanMonthlyRequired" class="input" required>
                                 <option value="yes" selected>Yes</option>
                                 <option value="no">No</option>
                             </select>
                         </div>
+
+                        <fieldset class="loan-fees">
+                            <legend>Fees</legend>
+                            <p class="field-hint">Select any fees that apply. Percentages use the original loan amount.</p>
+                        </fieldset>
+                        <section class="loan-summary" aria-live="polite" aria-atomic="true">
+                            <h3>Loan Summary</h3>
+                            <p class="field-hint"></p>
+                            <dl></dl>
+                        </section>
                     </div>
 
                     <!-- Cancel or save the loan -->
                     <div class="modal-actions">
-                        <button type="button" class="button button-secondary" id="cancelAddLoan">
+                        <button type="button" class="button button-secondary" id="cancelAddNewLoan">
                             Cancel
                         </button>
-                        <button type="submit" class="button button-primary" id="saveLoanButton">
+                        <button type="submit" class="button button-primary" id="saveNewLoanButton">
+                            Save Loan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Add existing loan -->
+        <div class="modal-overlay" id="addExistingLoanModal" hidden>
+            <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="addExistingLoanTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="addExistingLoanTitle">Add Existing Loan</h2>
+                        <p>Enter the original terms and the months already paid.</p>
+                    </div>
+                    <button type="button" class="modal-close" id="closeAddExistingLoan" aria-label="Close">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="20"
+                            height="20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <form id="addExistingLoanForm" class="transaction-form" novalidate>
+                    <div class="form-body loan-payment-fields">
+                        <!-- Loan details and interest -->
+                        <div class="form-group">
+                            <label for="existingLoanName">Name</label>
+                            <input id="existingLoanName" class="input" type="text" maxlength="100" required />
+                        </div>
+                        <div class="form-group">
+                            <label for="existingLoanVendor">Vendor</label>
+                            <input
+                                id="existingLoanVendor"
+                                class="input"
+                                type="text"
+                                role="combobox"
+                                aria-expanded="false"
+                                aria-autocomplete="list"
+                                autocomplete="off"
+                                maxlength="100"
+                                placeholder="Search vendors"
+                                required
+                            />
+                        </div>
+                        <div class="form-group">
+                            <label for="existingLoanCategory">Category</label>
+                            <input
+                                id="existingLoanCategory"
+                                class="input"
+                                type="text"
+                                role="combobox"
+                                aria-expanded="false"
+                                aria-autocomplete="list"
+                                autocomplete="off"
+                                maxlength="100"
+                                placeholder="Search categories"
+                                required
+                            />
+                        </div>
+                        <div class="form-group">
+                            <label for="existingLoanAmount">Amount</label>
+                            <div class="amount-field">
+                                <span>₱</span>
+                                <input
+                                    id="existingLoanAmount"
+                                    class="input"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    inputmode="decimal"
+                                    required
+                                />
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="existingLoanInterestRate">Monthly Add-on Rate (%)</label>
+                            <input
+                                id="existingLoanInterestRate"
+                                class="input"
+                                type="number"
+                                min="0"
+                                step="0.0001"
+                                inputmode="decimal"
+                                value="0"
+                                required
+                            />
+                        </div>
+                        <div class="form-group">
+                            <label for="existingLoanMonthlyAmount">Monthly Amount</label>
+                            <div class="amount-field">
+                                <span>₱</span>
+                                <input
+                                    id="existingLoanMonthlyAmount"
+                                    class="input"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    inputmode="decimal"
+                                    readonly
+                                />
+                            </div>
+                            <p class="field-hint" id="existingLoanMonthlyHint">
+                                Includes interest and fees added to repayment. Installments can vary by ₱0.01.
+                            </p>
+                        </div>
+                        <div class="form-group">
+                            <label for="existingLoanDate">Date of Loan</label>
+                            <input id="existingLoanDate" class="input" type="date" required />
+                        </div>
+                        <div class="form-group">
+                            <label for="existingLoanDuration">How Many Months</label>
+                            <input
+                                id="existingLoanDuration"
+                                class="input"
+                                type="number"
+                                min="1"
+                                max="1200"
+                                step="1"
+                                inputmode="numeric"
+                                required
+                            />
+                        </div>
+                        <div class="form-group">
+                            <label for="existingLoanBank">Send To (optional)</label>
+                            <select id="existingLoanBank" class="input"></select>
+                            <p class="field-hint">Reference only. No deposit will be made.</p>
+                        </div>
+                        <div class="form-group">
+                            <label for="existingLoanMonthlyRequired">Monthly Required</label>
+                            <select id="existingLoanMonthlyRequired" class="input" required>
+                                <option value="yes" selected>Yes</option>
+                                <option value="no">No</option>
+                            </select>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="existingLoanCompleted">Months Completed</label>
+                            <input id="existingLoanCompleted" class="input" type="number" min="0"
+                                step="1" inputmode="numeric" value="0" required />
+                            <p class="field-hint">Count fully paid months from the start of the loan.</p>
+                        </div>
+
+                        <fieldset class="loan-fees">
+                            <legend>Fees</legend>
+                            <p class="field-hint">Select any fees that apply. Percentages use the original loan amount.</p>
+                        </fieldset>
+                        <section class="loan-summary" aria-live="polite" aria-atomic="true">
+                            <h3>Loan Summary</h3>
+                            <p class="field-hint"></p>
+                            <dl></dl>
+                        </section>
+                    </div>
+
+                    <!-- Cancel or save the loan -->
+                    <div class="modal-actions">
+                        <button type="button" class="button button-secondary" id="cancelAddExistingLoan">
+                            Cancel
+                        </button>
+                        <button type="submit" class="button button-primary" id="saveExistingLoanButton">
                             Save Loan
                         </button>
                     </div>

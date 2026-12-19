@@ -92,11 +92,12 @@ async function setupTransactionsPage() {
 
         // --- Totals for all matching rows ---
         function renderTotals(rows) {
-            const { income, expenses } = getTransactionTotals(rows);
+            const { income, expenses, proceeds, net } = getTransactionTotals(rows);
             document.getElementById("pageTotalCount").textContent = String(rows.length);
             document.getElementById("pageIncome").textContent = formatPeso(income);
             document.getElementById("pageExpenses").textContent = formatPeso(expenses);
-            document.getElementById("pageNet").textContent = formatPeso(income - expenses);
+            document.getElementById("pageNet").textContent = formatPeso(net);
+            document.getElementById("pageLoanProceeds").textContent = formatPeso(proceeds);
             document.getElementById("transactionResultSummary").textContent =
                 `${rows.length} ${rows.length === 1 ? "transaction" : "transactions"}`;
         }
@@ -171,13 +172,14 @@ async function setupTransactionsPage() {
             const rows = getFilteredTransactions();
             // Keep the first six columns in table order and export amounts as numbers.
             const columns = TRANSACTION_COLUMNS.filter(column => column.value);
+            const loanTypes = { proceeds: "Loan Proceeds", registration: "Loan Registration" };
             const csvRows = [
                 [...columns.map(column => column.label), "Type", "Sender", "Receiver", "Purpose"],
                 ...rows.map(item => [
                     ...columns.map(column =>
                         column.label === "Amount" ? Math.abs(Number(item.Amount) || 0) : column.value(item, accounts)
                     ),
-                    getTransactionType(item),
+                    loanTypes[getTransactionType(item)] || getTransactionType(item),
                     item.Sender,
                     item.Reciever,
                     item.Purpose

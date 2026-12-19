@@ -1,23 +1,130 @@
 // iSave | Loans
 
-// --- Add loan modal ---
-function setupAddLoanModal(userId, afterSave) {
-    const modal = document.getElementById("addLoanModal");
-    const form = document.getElementById("addLoanForm");
-    const openButton = document.getElementById("addLoanButton");
-    if (!modal || !form || !openButton) return;
+// Round each fee and the full-term add-on interest in centavos, as the database does.
+// Integer ratios also keep the paid share correct when the total does not divide evenly.
+function calculateLoanTerms(amount, rate, months, completed, fees) {
+    const principal = toCents(amount);
+    function share(value, numerator, denominator) {
+        const divisor = BigInt(denominator);
+        return Number((BigInt(value) * BigInt(numerator) + divisor / 2n) / divisor);
+    }
 
-    const nameInput = document.getElementById("newLoanName");
-    const vendorInput = document.getElementById("newLoanVendor");
-    const categoryInput = document.getElementById("newLoanCategory");
-    const amountInput = document.getElementById("newLoanAmount");
-    const interestRateInput = document.getElementById("newLoanInterestRate");
-    const monthlyAmountInput = document.getElementById("newLoanMonthlyAmount");
-    const loanDateInput = document.getElementById("newLoanDate");
-    const durationInput = document.getElementById("newLoanDuration");
-    const monthlyRequiredInput = document.getElementById("newLoanMonthlyRequired");
-    const saveButton = document.getElementById("saveLoanButton");
+    const interest = share(principal, Math.round(rate * 10000) * months, 1000000);
+    let upfront = 0;
+    let financed = 0;
+    for (const fee of Object.values(fees)) {
+        const cents = fee.unit === "percent" ? share(principal, toCents(fee.value), 10000) : toCents(fee.value);
+        if (cents < 1) return { error: "Each fee must be worth at least one centavo." };
+        if (fee.mode === "upfront") upfront += cents;
+        else financed += cents;
+    }
+    const net = principal - upfront;
+    const total = principal + interest + financed;
+    if (net <= 0) return { error: "Upfront fees must be less than the loan amount." };
+    if (total > 99999999999999 || total < months) {
+        return { error: "Check the total payable and number of months." };
+    }
+    const monthly = share(total, 1, months);
+    const paid = share(total, completed, months);
+    return { principal, interest, upfront, financed, net, total, monthly, paid, remaining: total - paid };
+}
+
+// --- Loan type selection ---
+function setupAddLoanModal(userId, afterSave) {
+    const openButton = document.getElementById("addLoanButton");
+    const choice = document.getElementById("loanChoiceModal");
+    const newButton = document.getElementById("addNewLoan");
+    const existingButton = document.getElementById("addExistingLoan");
+    const openNew = setupLoanForm("new", userId, openButton, afterSave);
+    const openExisting = setupLoanForm("existing", userId, openButton, afterSave);
+
+    function closeChoice() {
+        closeDialog(choice, openButton);
+    }
+
+    openButton.addEventListener("click", () => {
+        showDialog(choice);
+        newButton.focus();
+    });
+    newButton.addEventListener("click", () => {
+        closeDialog(choice);
+        openNew();
+    });
+    existingButton.addEventListener("click", () => {
+        closeDialog(choice);
+        openExisting();
+    });
+    document.getElementById("closeLoanChoice").addEventListener("click", closeChoice);
+    document.getElementById("cancelLoanChoice").addEventListener("click", closeChoice);
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !choice.hidden && !isMessageOpen()) closeChoice();
+    });
+}
+
+// A disabled row is excluded from both the preview and the save request.
+function setupLoanFees(form) {
+    const section = form.querySelector(".loan-fees");
+    const template = document.getElementById("loanFeeTemplate");
+    const labels = {
+        processing: "Processing Fee",
+        insurance: "Insurance Fee",
+        stamps: "Documentary Stamps",
+        other: "Other Fees"
+    };
+    const rows = [];
+    for (const [key, label] of Object.entries(labels)) {
+        const row = template.content.firstElementChild.cloneNode(true);
+        const toggle = row.querySelector('input[type="checkbox"]');
+        const amount = row.querySelector('input[type="number"]');
+        const unit = row.querySelector(".fee-unit");
+        const mode = row.querySelector(".fee-mode");
+        row.querySelector("span").textContent = label;
+        amount.setAttribute("aria-label", label + " amount");
+        amount.max = "999999999999.99";
+        unit.setAttribute("aria-label", label + " unit");
+        mode.setAttribute("aria-label", label + " treatment");
+        section.appendChild(row);
+        rows.push({ key, toggle, amount, unit, mode });
+    }
+
+    return function readFees() {
+        const fees = {};
+        for (const { key, toggle, amount, unit, mode } of rows) {
+            amount.required = toggle.checked;
+            amount.disabled = unit.disabled = mode.disabled = !toggle.checked;
+            if (toggle.checked) {
+                fees[key] = { value: amount.valueAsNumber, unit: unit.value, mode: mode.value };
+            }
+        }
+        return fees;
+    };
+}
+
+// Both dialogs use separate forms, account lists, controls and operation IDs.
+function setupLoanForm(source, userId, openButton, afterSave) {
+    const existing = source === "existing";
+    const kind = existing ? "Existing" : "New";
+    const modal = document.getElementById(`add${kind}LoanModal`);
+    const form = document.getElementById(`add${kind}LoanForm`);
+    const saveButton = document.getElementById(`save${kind}LoanButton`);
+    const field = name => document.getElementById(source + "Loan" + name);
+    const nameInput = field("Name");
+    const vendorInput = field("Vendor");
+    const categoryInput = field("Category");
+    const amountInput = field("Amount");
+    const rateInput = field("InterestRate");
+    const monthlyInput = field("MonthlyAmount");
+    const dateInput = field("Date");
+    const durationInput = field("Duration");
+    const completedInput = field("Completed");
+    const bankInput = field("Bank");
+    const summary = form.querySelector(".loan-summary dl");
+    const hint = form.querySelector(".loan-summary p");
+    const readFees = setupLoanFees(form);
     let operationId = "";
+    let saving = false;
+    amountInput.max = "999999999999.99";
+    rateInput.max = "99999999.9999";
 
     const getLoanVendor = setupSearchableDropdown(vendorInput, [
         traditionalBanks,
@@ -71,210 +178,157 @@ function setupAddLoanModal(userId, afterSave) {
         }
     ]);
 
-    // Calculate the monthly amount from the principal, monthly interest and duration.
-    function updateMonthlyAmount() {
-        const amount = Number(amountInput.value);
-        const rate = Number(interestRateInput.value);
-        const months = Number(durationInput.value);
-        if (
-            !amountInput.value ||
-            !interestRateInput.value ||
-            !durationInput.value ||
-            !Number.isFinite(amount) ||
-            amount <= 0 ||
-            !Number.isFinite(rate) ||
-            rate < 0 ||
-            !Number.isInteger(months) ||
-            months <= 0
-        ) {
-            monthlyAmountInput.value = "";
-            return;
+    function updateSummary() {
+        const fees = readFees();
+        const months = durationInput.valueAsNumber;
+        if (existing) completedInput.max = durationInput.value || "1200";
+        const completed = existing ? completedInput.valueAsNumber : 0;
+        const inputs = form.querySelectorAll('input[type="number"]:enabled:not([readonly])');
+        monthlyInput.value = "";
+        summary.replaceChildren();
+        if (Array.from(inputs).some(input => !input.validity.valid)) {
+            hint.textContent = "Enter the loan amount, interest rate, duration and any selected fees.";
+            return null;
         }
-        const monthlyInterest = amount * (rate / 100);
-        const totalLoan = amount + monthlyInterest * months;
-        monthlyAmountInput.value = (Math.round((totalLoan / months) * 100) / 100).toFixed(2);
-    }
 
-    function updateMonthlyRequirement() {
-        monthlyAmountInput.required = monthlyRequiredInput.value === "yes";
+        const terms = calculateLoanTerms(amountInput.valueAsNumber, rateInput.valueAsNumber, months, completed, fees);
+        if (terms.error) {
+            hint.textContent = terms.error;
+            return null;
+        }
+        hint.textContent = "";
+        function addRow(label, value, highlight = false) {
+            const className = highlight ? "loan-balance" : "";
+            summary.append(createTextElement("dt", label, className), createTextElement("dd", value, className));
+        }
+        const peso = cents => formatPeso(cents / 100);
+        monthlyInput.value = (terms.monthly / 100).toFixed(2);
+        addRow("Principal", peso(terms.principal));
+        addRow("Upfront fees", peso(terms.upfront));
+        addRow(existing ? "Original net proceeds" : "Amount to deposit", peso(terms.net), !existing);
+        addRow("Total interest", peso(terms.interest));
+        addRow("Fees added to repayment", peso(terms.financed));
+        addRow("Total payable", peso(terms.total));
+        addRow("Monthly amount", peso(terms.monthly));
+        if (existing) {
+            addRow("Previously paid", peso(terms.paid));
+            addRow("Months remaining", String(months - completed));
+            addRow("Remaining balance", peso(terms.remaining), true);
+        }
+        return fees;
     }
 
     function closeModal() {
+        if (saving) return;
+        operationId = "";
         closeDialog(modal, openButton);
     }
 
-    // Start each loan with a fresh operation ID and the default form settings.
-    openButton.addEventListener("click", function () {
+    async function open() {
         form.reset();
-        operationId = createOperationId();
-        monthlyRequiredInput.value = "yes";
-        interestRateInput.value = "0";
-        updateMonthlyAmount();
-        updateMonthlyRequirement();
+        dateInput.max = getTodayDate();
+        const request = createOperationId();
+        operationId = request;
+        bankInput.disabled = true;
+        bankInput.replaceChildren(new Option("Loading accounts...", ""));
+        saveButton.disabled = true;
+        updateSummary();
         showDialog(modal);
+        form.querySelector(".form-body").scrollTop = 0;
         nameInput.focus();
-    });
-    document.getElementById("closeAddLoan").addEventListener("click", closeModal);
-    document.getElementById("cancelAddLoan").addEventListener("click", closeModal);
-    monthlyRequiredInput.addEventListener("change", updateMonthlyRequirement);
-    [amountInput, interestRateInput, durationInput].forEach(input =>
-        input.addEventListener("input", updateMonthlyAmount)
-    );
-    document.addEventListener("keydown", function (event) {
+
+        try {
+            const banks = await loadUserRows(userId, "BankAccounts", "BankAccountID,Name", "BankAccountID");
+            if (operationId !== request) return;
+            const placeholder = existing ? "No account selected" : "Select an account";
+            bankInput.replaceChildren(new Option(banks.length ? placeholder : "No registered accounts", ""));
+            banks.sort((a, b) => a.Name.localeCompare(b.Name));
+            for (const bank of banks) bankInput.add(new Option(bank.Name, bank.BankAccountID));
+            bankInput.disabled = !banks.length;
+            saveButton.disabled = !existing && !banks.length;
+            if (saveButton.disabled) {
+                await showMessage("warning", "No receiving account", "Register a bank or e-wallet in Banks first.");
+            }
+        } catch (error) {
+            if (operationId !== request) return;
+            logError("LOAD LOAN ACCOUNTS", error);
+            bankInput.replaceChildren(new Option("Accounts unavailable", ""));
+            saveButton.disabled = !existing;
+            await showMessage("error", "Accounts unavailable", "Close and reopen the form to retry.");
+        }
+    }
+
+    document.getElementById("closeAdd" + kind + "Loan").addEventListener("click", closeModal);
+    document.getElementById("cancelAdd" + kind + "Loan").addEventListener("click", closeModal);
+    document.addEventListener("keydown", event => {
         if (event.key === "Escape" && !modal.hidden && !isMessageOpen()) closeModal();
     });
-
-    // --- Validate the loan before sending it to Supabase ---
-    form.addEventListener("submit", async function (event) {
+    form.addEventListener("input", updateSummary);
+    form.addEventListener("submit", async event => {
         event.preventDefault();
+        if (saving || saveButton.disabled || !operationId) return;
+        const fees = updateSummary();
         const name = nameInput.value.trim();
         const vendor = getLoanVendor();
         const category = getLoanCategory();
-        const originalAmount = Number(amountInput.value);
-        const interestRate = Number(interestRateInput.value);
-        const monthlyRequired = monthlyRequiredInput.value === "yes";
-        updateMonthlyAmount();
-        const monthlyAmountValue = monthlyAmountInput.value.trim();
-        const monthlyAmount = monthlyAmountValue ? Number(monthlyAmountValue) : null;
-        const duration = Number(durationInput.value);
-        const dateIsValid = isValidDateInput(loanDateInput.value);
-
         if (!name || !vendor || !category) {
-            await showFormProblem(
-                {
-                    fieldId: !name ? "newLoanName" : !vendor ? "newLoanVendor" : "newLoanCategory",
-                    title: "Missing information",
-                    message: "Enter the loan name and select a vendor and category."
-                },
-                "warning"
-            );
+            await showFormProblem({
+                fieldId: !name ? nameInput.id : !vendor ? vendorInput.id : categoryInput.id,
+                title: "Missing information",
+                message: "Enter the loan name and select a vendor and category."
+            }, "warning");
             return;
         }
-        if (!Number.isFinite(originalAmount) || originalAmount <= 0 || hasExtraDecimals(originalAmount)) {
-            await showFormProblem(
-                {
-                    fieldId: "newLoanAmount",
-                    title: "Invalid loan amount",
-                    message: "Enter an amount greater than zero with no more than two decimal places."
-                },
-                "warning"
-            );
-            return;
-        }
-        if (!interestRateInput.value || !Number.isFinite(interestRate) || interestRate < 0) {
-            await showFormProblem(
-                {
-                    fieldId: "newLoanInterestRate",
-                    title: "Invalid interest rate",
-                    message: "Enter an interest rate of zero or greater."
-                },
-                "warning"
-            );
-            return;
-        }
-        if (
-            monthlyRequired &&
-            (!Number.isFinite(monthlyAmount) || monthlyAmount <= 0 || hasExtraDecimals(monthlyAmount))
-        ) {
-            await showFormProblem(
-                {
-                    fieldId: "newLoanMonthlyAmount",
-                    title: "Invalid monthly amount",
-                    message:
-                        "Enter a monthly amount greater than zero with no more than two decimal places."
-                },
-                "warning"
-            );
-            return;
-        }
-        if (
-            !monthlyRequired &&
-            monthlyAmount !== null &&
-            (!Number.isFinite(monthlyAmount) || monthlyAmount <= 0 || hasExtraDecimals(monthlyAmount))
-        ) {
-            await showFormProblem(
-                {
-                    fieldId: "newLoanMonthlyAmount",
-                    title: "Invalid monthly amount",
-                    message:
-                        "Leave this blank or enter a positive amount with no more than two decimal places."
-                },
-                "warning"
-            );
-            return;
-        }
-        if (!Number.isInteger(duration) || duration <= 0) {
-            await showFormProblem(
-                {
-                    fieldId: "newLoanDuration",
-                    title: "Invalid loan duration",
-                    message: "Enter a positive whole number of months."
-                },
-                "warning"
-            );
-            return;
-        }
-        if (!dateIsValid || loanDateInput.value > getTodayDate()) {
-            await showFormProblem(
-                {
-                    fieldId: "newLoanDate",
-                    title: "Invalid loan date",
-                    message: "Enter a valid date of loan that is today or earlier."
-                },
-                "warning"
-            );
+        if (!form.reportValidity()) return;
+        if (!fees) {
+            await showMessage("warning", "Check loan terms", hint.textContent);
             return;
         }
 
-        // The database creates the loan and any required installments together.
+        // Supabase recomputes the preview and saves the loan, schedules and any deposit together.
+        const request = {
+            p_name: name,
+            p_vendor: vendor,
+            p_category: category,
+            p_original_amount: amountInput.valueAsNumber,
+            p_interest_rate: rateInput.valueAsNumber,
+            p_date_of_loan: dateInput.value,
+            p_duration_months: durationInput.valueAsNumber,
+            p_monthly_required: field("MonthlyRequired").value === "yes",
+            p_source: source,
+            p_bank_account_id: bankInput.value || null,
+            p_months_completed: existing ? completedInput.valueAsNumber : 0,
+            p_fees: fees,
+            p_operation_id: operationId
+        };
+        saving = true;
         setButtonLoading(saveButton, true, "Saving...");
         try {
-            const { data: authData, error: authError } = await db.auth.getUser();
-            if (authError || authData.user?.id !== userId)
-                throw new Error("Your login session changed. Please sign in again.");
-            const { error } = await db.rpc("create_loan_with_schedule", {
-                p_name: name,
-                p_original_amount: toCents(originalAmount) / 100,
-                p_monthly_amount: monthlyRequired ? toCents(monthlyAmount) / 100 : monthlyAmount,
-                p_vendor: vendor,
-                p_category: category,
-                p_date_of_loan: loanDateInput.value,
-                p_duration_months: duration,
-                p_monthly_required: monthlyRequired,
-                p_operation_id: operationId
-            });
+            const { data, error: authError } = await db.auth.getUser();
+            if (authError || data.user?.id !== userId) throw new Error("Your session changed. Please sign in again.");
+            const { error } = await db.rpc("create_loan_with_schedule", request);
             if (error) throw error;
-
-            setButtonLoading(saveButton, false);
-            closeModal();
-            form.reset();
-            monthlyRequiredInput.value = "yes";
-            updateMonthlyRequirement();
-
-            // A refresh error does not undo a successful save.
-            let refreshed = true;
-            try {
-                if (typeof afterSave === "function") await afterSave();
-            } catch (refreshError) {
-                refreshed = false;
-                logError("REFRESH AFTER LOAN SAVE", refreshError);
-            }
-            await showMessage(
-                "success",
-                "Loan saved",
-                refreshed
-                    ? "Your loan and applicable payment schedule have been saved."
-                    : "Your loan was saved, but the list could not refresh. Refresh the page to reload it."
-            );
         } catch (error) {
             logError("SAVE LOAN", error);
+            await showMessage("error", "Loan not saved", error.message || "Check the loan details and try again.");
+            return;
+        } finally {
+            saving = false;
             setButtonLoading(saveButton, false);
-            const message = error.code === "PGRST202"
-                ? "The loan form and database are out of sync. Ask the administrator to apply Database/loan_category_fix.sql in Supabase."
-                : error.message || "The loan could not be saved.";
-            await showMessage("error", "Loan not saved", message);
         }
+        closeModal();
+        let message = existing
+            ? "Your existing loan was saved. Your bank balance has not changed."
+            : "Your loan was saved and the net proceeds were deposited.";
+        try {
+            await afterSave();
+        } catch (error) {
+            logError("REFRESH AFTER LOAN SAVE", error);
+            message = "Your loan was saved. Refresh the page to reload the list.";
+        }
+        await showMessage("success", "Loan saved", message);
     });
+    return open;
 }
 
 // --- Loans page ---
@@ -412,9 +466,9 @@ async function setupLoansPage() {
     // Build a single card from the loan and its payment history.
     function createLoanCard(loan) {
         const originalCents = toCents(loan.OriginalAmount);
-        const paidCents = loanPaidCents(loan.LoanID, payments);
+        const paidCents = loanPaidCents(loan, payments);
         const remainingCents = loanRemainingCents(loan, payments);
-        const percent = paidPercentage(paidCents, originalCents);
+        const percent = paidPercentage(paidCents, loanPayableCents(loan));
         const card = document.createElement("article");
         card.className = "loan-card";
         const header = document.createElement("div");
@@ -457,6 +511,15 @@ async function setupLoansPage() {
         if (loan.Category) {
             card.appendChild(createTextElement("p", `Category: ${loan.Category}`, "loan-vendor"));
         }
+        if (loan.LoanSource) {
+            const source = loan.LoanSource === "existing"
+                ? `Existing loan · ${loan.MonthsCompleted} of ${loan.DurationMonths} months paid before registration`
+                : `New loan · ${money(loan.NetProceeds)} received`;
+            card.appendChild(createTextElement("p", source, "loan-vendor"));
+            amounts.appendChild(createTextElement("span", `Total payable: ${money(loan.TotalPayable)}`));
+            amounts.appendChild(createTextElement("span", `Monthly rate: ${loan.InterestRate}%`));
+            amounts.appendChild(createTextElement("span", `Fees: ${money(loan.TotalFees)}`));
+        }
         card.append(label, balance, track, percentLabel, amounts);
         if (loan.Status === "active" && remainingCents > 0) {
             const pay = document.createElement("button");
@@ -477,7 +540,7 @@ async function setupLoansPage() {
         const amountPaidCents = thisMonth.reduce(
             (sum, schedule) =>
                 sum +
-                Math.min(toCents(schedule.AmountDue), schedulePaidCents(schedule.ScheduleID, payments)),
+                Math.min(toCents(schedule.AmountDue), schedulePaidCents(schedule, payments)),
             0
         );
         const overdueCents = schedules
@@ -486,7 +549,7 @@ async function setupLoansPage() {
         const outstandingCents = loans
             .filter(loan => loan.Status === "active")
             .reduce((sum, loan) => sum + loanRemainingCents(loan, payments), 0);
-        const paidAllCents = payments.reduce((sum, payment) => sum + toCents(payment.Amount), 0);
+        const paidAllCents = loans.reduce((sum, loan) => sum + loanPaidCents(loan, payments), 0);
         const progress = paidPercentage(amountPaidCents, totalDueCents);
         document.getElementById("loanOutstanding").textContent = money(outstandingCents / 100);
         document.getElementById("loanDueMonth").textContent = money(totalDueCents / 100);
@@ -506,28 +569,7 @@ async function setupLoansPage() {
 
     // --- Reload the data and update all three views ---
     async function refreshLoans() {
-        const [loanResult, scheduleResult, paymentResult] = await Promise.all([
-            db
-                .from("Loans")
-                .select(
-                    "LoanID,Name,Type,Vendor,Category,OriginalAmount,MonthlyAmount,DateOfLoan,DueDay,DurationMonths,MonthlyRequired,Status"
-                )
-                .eq("UserID", user.id),
-            db
-                .from("LoanPaymentSchedules")
-                .select("ScheduleID,LoanID,PeriodNumber,DueDate,AmountDue")
-                .eq("UserID", user.id),
-            db
-                .from("LoanPayments")
-                .select("PaymentID,LoanID,ScheduleID,Amount,PaymentDate,MonthOfPayment,Adjustment")
-                .eq("UserID", user.id)
-        ]);
-        for (const result of [loanResult, scheduleResult, paymentResult]) {
-            if (result.error) throw result.error;
-        }
-        loans = loanResult.data || [];
-        schedules = scheduleResult.data || [];
-        payments = paymentResult.data || [];
+        ({ loans, schedules, payments } = await loadLoanData(user.id));
         renderSummary();
         renderDueSchedules();
         renderLoanCards();
@@ -545,7 +587,7 @@ async function setupLoansPage() {
     } catch (error) {
         logError("LOAD LOANS", error);
         loanCards.textContent =
-            "Unable to load loan data. Check Database/loan_category_fix.sql and your Supabase policies.";
+            "Unable to load loan data. Refresh the page to try again.";
     }
 }
 

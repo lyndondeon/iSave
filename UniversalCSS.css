@@ -981,6 +981,11 @@ select.input option:disabled {
     color: var(--danger);
 }
 
+.transaction-proceeds {
+    color: var(--brand-dark);
+}
+
+.transaction-registration,
 .transaction-transfer {
     color: var(--text-secondary);
 }

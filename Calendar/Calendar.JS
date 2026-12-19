@@ -65,10 +65,8 @@ async function setupCalendarPage() {
         loading = true;
         content.setAttribute("aria-busy", "true");
         try {
-            const [loans, schedules, payments, monthlyBills, postedBills, bankAccounts] = await Promise.all([
-                loadUserRows(user.id, "Loans", "LoanID,Name,Vendor,Category,OriginalAmount,Status", "LoanID"),
-                loadUserRows(user.id, "LoanPaymentSchedules", "ScheduleID,LoanID,DueDate,AmountDue", "ScheduleID"),
-                loadUserRows(user.id, "LoanPayments", "PaymentID,LoanID,ScheduleID,Amount", "PaymentID"),
+            const [{ loans, schedules, payments }, monthlyBills, postedBills, bankAccounts] = await Promise.all([
+                loadLoanData(user.id),
                 loadMonthlyBills(user.id),
                 loadMonthlyBillPayments(user.id),
                 loadUserRows(user.id, "BankAccounts", "BankAccountID,Name,Balance", "BankAccountID")
@@ -88,7 +86,9 @@ async function setupCalendarPage() {
             for (const schedule of schedules) {
                 const loan = loansById.get(schedule.LoanID);
                 if (!loan) continue;
-                const paid = paidBySchedule.get(schedule.ScheduleID) || 0;
+                const paid = schedule.completedBeforeImport
+                    ? toCents(schedule.AmountDue)
+                    : paidBySchedule.get(schedule.ScheduleID) || 0;
                 // Closed loans keep their payment history without generating a new balance.
                 const total = openLoans.has(loan.LoanID) ? toCents(schedule.AmountDue) : paid;
                 if (!total) continue;
