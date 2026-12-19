@@ -555,8 +555,15 @@ function getTransactionTotals(transactions) {
         income: income / 100,
         expenses: expenses / 100,
         proceeds: proceeds / 100,
-        net: (income + proceeds - expenses) / 100
+        net: (income + proceeds - expenses) / 100,
+        savingsRate: income === 0 ? null : (income - expenses) * 100 / income
     };
+}
+
+function getMonthToDateTotals(transactions, today = getTodayDate()) {
+    // Transactions.Date is an ISO calendar date, independent of when the row was saved.
+    const firstDay = today.slice(0, 7) + "-01";
+    return getTransactionTotals(transactions.filter(row => row.Date >= firstDay && row.Date <= today));
 }
 
 // --- Table columns ---
@@ -616,19 +623,24 @@ function formatDate(value) {
 }
 
 // Use the Philippine calendar day for saved timestamps. A form date has no time zone.
-const transactionDateFormat = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila" });
-const installmentMonthFormat = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" });
+const transactionDateFormat = new Intl.DateTimeFormat("en-US", {
+    month: "short", day: "2-digit", year: "numeric", timeZone: "Asia/Manila"
+});
+const transactionMonthFormat = new Intl.DateTimeFormat("en-US", {
+    month: "long", year: "numeric", timeZone: "UTC"
+});
 
-function formatTransactionDate(value) {
+function formatTransactionDate(value, format = transactionDateFormat) {
     if (!value) return "";
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? "" : transactionDateFormat.format(date);
+    return Number.isNaN(date.getTime()) ? "" : format.format(date);
 }
 
 // Older entries may have a transaction name but no Type column.
 function getTransactionType(transaction) {
     const type = String(transaction.Type || "").toLowerCase();
     if (type === "loan proceeds") return "proceeds";
+    if (type === "loan registration" || type === "bill registration") return "registration";
     // Legacy registrations recorded an expense but never moved money.
     if (isNewLoan(transaction) && isLoanTransaction(transaction)) return "registration";
     if (type === "income" || type === "expenses" || type === "transfer") return type;
@@ -678,44 +690,61 @@ function isPayroll(transaction) {
     );
 }
 
+// Opening balances are stored as income but have a neutral label in the history.
+function transactionDisplayType(transaction) {
+    const type = getTransactionType(transaction);
+    return type === "income" && transaction.Category === "Add Bank" ? "opening" : type;
+}
+
 // Build the same names for the transaction list, details, search and CSV.
 function getTransactionTitle(transaction) {
     const name = String(transaction.Transaction || "");
-    const type = getTransactionType(transaction);
+    const type = transactionDisplayType(transaction);
+    const loan = transaction.Loan;
+    const dueMonth = formatTransactionDate(transaction.BillPayment?.DueDate || transaction.Schedule?.DueDate, transactionMonthFormat);
     if (type === "transfer") {
-        const sender = String(transaction.Sender || "");
-        const receiver = String(transaction.Reciever || "");
-        if (sender && receiver) return `Transfer ${sender} to ${receiver}`;
-        return "Bank Transfer";
+        return transaction.Reciever ? `Transfer to ${transaction.Reciever}` : "Bank Transfer";
     }
-    if (type === "proceeds") return `Loan proceeds · ${getLoanName(transaction)}`;
-    if (type === "registration") return `Loan registered · ${getLoanName(transaction)}`;
+    if (type === "opening") {
+        const account = transaction.Reciever || transaction.Sender || name.replace(/^Add Bank: */i, "");
+        return account ? `${account} · Account added` : "Account added";
+    }
+    // Preserve the original name, vendor and category even if the source changes.
+    if (type === "registration" && /^(loan|bill) registration$/i.test(transaction.Type)) return name;
+    if (type === "proceeds" || type === "registration") {
+        const vendor = loan?.Vendor || (type === "proceeds" ? transaction.Sender : transaction.Reciever);
+        return [getLoanName(transaction), vendor, loan?.Category].filter(Boolean).join(" · ") || "Loan";
+    }
     if (transaction.BillPayment?.DueDate) {
-        const due = new Date(transaction.BillPayment.DueDate);
-        return `Pay ${transaction.ExpenseName || name} of ${installmentMonthFormat.format(due)}`;
+        return [transaction.ExpenseName || name, dueMonth].filter(Boolean).join(" · ");
     }
     if (isLoanTransaction(transaction)) {
-        const loanName = getLoanName(transaction);
-
-        // The installment can be paid before or after its scheduled month.
-        const dueDate = transaction.Schedule?.DueDate;
-        const payment = loanName ? `Pay ${loanName}` : "Pay loan";
-        return dueDate ? `${payment} of ${installmentMonthFormat.format(new Date(dueDate))}` : payment;
+        const loanName = getLoanName(transaction) || "Loan";
+        return dueMonth ? `${loanName} · ${dueMonth} installment` : loanName;
     }
-    if (type === "expenses") return transaction.Category || transaction.ExpenseName || name;
+    if (type === "expenses") {
+        const category = transaction.Category?.trim();
+        const expense = transaction.ExpenseName?.trim() || (/^expenses$/i.test(name) ? "" : name);
+        if (!category || category.toLowerCase() === expense.toLowerCase()) return expense || "Expenses";
+        return expense ? `${category} · ${expense}` : category;
+    }
     if (isPayroll(transaction)) {
-        return transaction.Payroll ? `${transaction.Payroll} payroll of the month` : "Payroll";
+        const cutoff = ({ 1: "1st", 2: "2nd" })[transaction.Payroll] || transaction.Payroll;
+        const month = formatTransactionDate(transaction.Date, transactionMonthFormat);
+        return [month, cutoff ? `${cutoff} Payroll` : "Payroll"].filter(Boolean).join(" · ");
     }
     if (transaction.Type) return name;
     return name || transaction.Purpose || "Transaction";
 }
 
 function getTransactionCategory(transaction) {
-    const type = getTransactionType(transaction);
+    const type = transactionDisplayType(transaction);
     if (type === "transfer") return "Bank Transfer";
     if (type === "proceeds") return "Loan Proceeds";
-    if (type === "registration") return "Loan Registration";
-    if (isLoanTransaction(transaction)) return "Loan";
+    if (type === "registration") return isBillRegistration(transaction) ? "Bill Registration" : "Existing Loan";
+    if (type === "opening") return "Opening Balance";
+    if (transaction.BillPayment?.DueDate) return "Bill Payment";
+    if (isLoanTransaction(transaction)) return "Loan Payment";
     if (type === "expenses") return "Expenses";
     if (isPayroll(transaction)) return "Income";
     if (transaction.Category) return transaction.Category;
@@ -726,7 +755,12 @@ function getTransactionCategory(transaction) {
 function getTransactionPaymentSource(transaction, accounts) {
     const account = accounts.get(transaction.BankAccountID);
     const type = getTransactionType(transaction);
-    if (type === "proceeds") return account || transaction.Reciever || "—";
+    if (type === "transfer" || type === "proceeds") {
+        const sender = transaction.Sender || (type === "transfer" ? account : transaction.Loan?.Vendor);
+        const receiver = transaction.Reciever ||
+            (type === "transfer" ? accounts.get(transaction.DestinationBankAccountID) : account);
+        return [sender, receiver].filter(Boolean).join(" → ") || "—";
+    }
     if (type === "registration") return "No cash movement";
     if (isPayroll(transaction)) return transaction.Reciever || account || transaction.PaymentSource || "—";
     if (type === "income" && !isLoanTransaction(transaction)) {
@@ -735,8 +769,16 @@ function getTransactionPaymentSource(transaction, accounts) {
     return transaction.Sender || account || transaction.PaymentSource || "—";
 }
 
+function isBillRegistration(transaction) {
+    return /^bill registration$/i.test(transaction.Type);
+}
+
 function formatTransactionAmount(transaction) {
-    return formatPeso(Math.abs(Number(transaction.Amount) || 0));
+    const type = transactionDisplayType(transaction);
+    const prefix = { income: "+", proceeds: "+", expenses: "−", transfer: "⇄ " };
+    const amount = formatPeso(Math.abs(Number(transaction.Amount) || 0));
+    if (isBillRegistration(transaction)) return Number(transaction.Amount) > 0 ? amount + "/month" : "Variable";
+    return (prefix[type] || "") + amount;
 }
 
 // --- Transaction details dialog ---
@@ -754,6 +796,7 @@ function showTransactionDetails(transaction, accounts) {
         detailRow.className = "transaction-detail-row";
         const heading = createTextElement("strong", column.label);
         const content = createTextElement("span", column.value(transaction, accounts));
+        if (column.className === "cell-amount") content.className = `transaction-${transactionDisplayType(transaction)}`;
         detailRow.append(heading, content);
         target.appendChild(detailRow);
     }
@@ -774,7 +817,14 @@ function createTransactionActionButton(transaction, accounts) {
     return button;
 }
 
-function setupTransactionDetailsModal() {
+function setupTransactionTable(tableBody) {
+    const header = tableBody.closest("table").createTHead().insertRow();
+    for (const column of TRANSACTION_COLUMNS) {
+        const heading = createTextElement("th", column.label, column.className === "cell-amount" ? "cell-amount" : "");
+        heading.scope = "col";
+        header.append(heading);
+    }
+
     const modal = document.getElementById("transactionDetailsModal");
     if (!modal) return;
 
@@ -802,6 +852,12 @@ function localDateKey(date) {
 
 function getTodayDate() {
     return localDateKey(new Date());
+}
+
+function getWeekStart(dateKey) {
+    const date = new Date(dateKey + "T00:00:00");
+    date.setDate(date.getDate() - (date.getDay() + 6) % 7);
+    return localDateKey(date);
 }
 
 // Calendar and Monthly Bills | Read the signed-in user's rows in a stable order.
@@ -922,19 +978,16 @@ function renderTransactionRows(tableBody, transactions, accounts, emptyMessage) 
                 continue;
             }
             cell.textContent = column.value(transaction, accounts);
-            if (column.label === "Amount") {
-                cell.classList.add(`transaction-${getTransactionType(transaction)}`);
+            if (column.className === "cell-amount") {
+                cell.classList.add(`transaction-${transactionDisplayType(transaction)}`);
             }
         }
     });
 }
 
-// Updates "Total records" and the text under "Recent transactions"
+// Recent transactions shows the full history count regardless of the summary period.
 function updateRecordCount(count) {
-    const totalRecords = document.getElementById("totalRecords");
     const recordSummary = document.getElementById("recordSummary");
-
-    if (totalRecords) totalRecords.textContent = count;
 
     if (recordSummary) {
         recordSummary.textContent =
@@ -947,7 +1000,7 @@ async function loadTransactionHistory(userId) {
     const fetchPage = offset =>
         db
             .from("Transactions")
-            .select("*,Loan:Loans(Name),Schedule:LoanPaymentSchedules(DueDate),BillPayment:MonthlyBillPayments(DueDate)")
+            .select("*,Loan:Loans(Name,Vendor,Category),Schedule:LoanPaymentSchedules(DueDate),BillPayment:MonthlyBillPayments(DueDate)")
             .eq("UserID", userId)
             .order("created_at", { ascending: false, nullsFirst: false })
             .order("TransactionID", { ascending: false })
@@ -982,15 +1035,15 @@ async function loadTransactions(tableBody, userId) {
     const { transactions: data, accounts } = await loadTransactionHistory(userId);
 
     updateRecordCount(data.length);
-    const { income, expenses, proceeds, net } = getTransactionTotals(data);
-    const totalIncome = document.getElementById("totalIncome");
-    const totalExpenses = document.getElementById("totalExpenses");
-    const totalNetCashFlow = document.getElementById("totalNetCashFlow");
-    if (totalIncome) totalIncome.textContent = formatPeso(income);
-    if (totalExpenses) totalExpenses.textContent = formatPeso(expenses);
-    if (totalNetCashFlow) totalNetCashFlow.textContent = formatPeso(net);
-    const loanProceeds = document.getElementById("totalLoanProceeds");
-    if (loanProceeds) loanProceeds.textContent = formatPeso(proceeds);
+    const { income, expenses, proceeds, net, savingsRate } = getMonthToDateTotals(data);
+    document.getElementById("totalIncome").textContent = formatPeso(income);
+    document.getElementById("totalExpenses").textContent = formatPeso(expenses);
+    document.getElementById("totalNetCashFlow").textContent = (net > 0 ? "+" : "") + formatPeso(net);
+    document.getElementById("totalLoanProceeds").textContent =
+        proceeds > 0 ? ` · Includes ${formatPeso(proceeds)} in loan proceeds` : "";
+    document.getElementById("savingsRate").textContent = savingsRate === null
+        ? "N/A"
+        : savingsRate.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
 
     renderTransactionRows(
         tableBody,
@@ -998,6 +1051,7 @@ async function loadTransactions(tableBody, userId) {
         accounts,
         'No transactions yet. Click "Add transaction" to record your first one.'
     );
+    return data;
 }
 
 // The balance comes from bank accounts, independent of transaction filters.
@@ -1230,7 +1284,7 @@ async function confirmTransactionSession(userId) {
 }
 
 // --- Dashboard and Transactions | Add transaction forms ---
-function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
+function setupTransactionModal(userId, openLoanPayment, refreshAfterSave) {
     // Bank transfer controls
     const modal = document.getElementById("transactionModal");
     const form = document.getElementById("transactionForm");
@@ -1265,7 +1319,6 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
     const expenseDate = document.getElementById("expenseDate");
     const dailyExpensesToggle = document.getElementById("dailyExpensesToggle");
     const expenseCategory = document.getElementById("expenseCategory");
-    const expenseCategoryDefinition = document.getElementById("expenseCategoryDefinition");
     const expenseName = document.getElementById("expenseName");
     const expensePaymentSourceToggle = document.getElementById("expensePaymentSourceToggle");
     const expenseBankGroup = document.getElementById("expenseBankGroup");
@@ -1301,7 +1354,6 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
         expenseDate,
         dailyExpensesToggle,
         expenseCategory,
-        expenseCategoryDefinition,
         expenseName,
         expensePaymentSourceToggle,
         expenseBankGroup,
@@ -1344,14 +1396,6 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
     let transferOperationId = "";
     let payrollOperationId = "";
     let expenseOperationId = "";
-
-    // Transactions supplies its own refresh function. Dashboard uses the default below.
-    async function refreshAfterSave() {
-        if (typeof afterSave === "function") return afterSave();
-        const refreshes = [loadTransactions(tableBody, userId)];
-        if (document.getElementById("totalBalance")) refreshes.push(loadDashboardBalance(userId));
-        return Promise.all(refreshes);
-    }
 
     // Bank and e-wallet dropdowns
     async function getRegisteredAccounts() {
@@ -1445,16 +1489,13 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
         const enabled = dailyExpensesToggle.checked;
         document.getElementById("dailyExpensesState").textContent = enabled ? "On" : "Off";
         expenseCategory.disabled = enabled;
-        expenseCategoryDefinition.disabled = enabled;
         expenseDate.disabled = enabled;
 
         if (enabled) {
             expenseCategory.value = "Daily Expenses";
-            expenseCategoryDefinition.value = "Daily Expenses";
             expenseDate.value = getTodayDate();
         } else {
             expenseCategory.value = "";
-            expenseCategoryDefinition.value = "";
         }
     }
 
@@ -1703,9 +1744,6 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
         event.preventDefault();
 
         const category = dailyExpensesToggle.checked ? "Daily Expenses" : getExpenseCategory();
-        const categoryDefinition = dailyExpensesToggle.checked
-            ? "Daily Expenses"
-            : expenseCategoryDefinition.value.trim();
         const selectedDate = dailyExpensesToggle.checked ? getTodayDate() : expenseDate.value;
         const expenseTitle = expenseName.value.trim();
         const paymentSource = expensePaymentSourceToggle.checked ? "Bank / E-Wallet" : "Cash";
@@ -1733,17 +1771,6 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
                     fieldId: "expenseCategory",
                     title: "Category required",
                     message: "Select a category for this expense."
-                },
-                "warning"
-            );
-            return;
-        }
-        if (!categoryDefinition) {
-            await showFormProblem(
-                {
-                    fieldId: "expenseCategoryDefinition",
-                    title: "Category definition required",
-                    message: "Enter a definition for this expense category."
                 },
                 "warning"
             );
@@ -1792,7 +1819,6 @@ function setupTransactionModal(tableBody, userId, openLoanPayment, afterSave) {
                 p_amount: amountCents / 100,
                 p_date: selectedDate,
                 p_category: category,
-                p_category_definition: categoryDefinition,
                 p_expense_name: expenseTitle,
                 p_payment_source: paymentSource,
                 p_bank_account_id: bankAccount ? bankAccount.BankAccountID : null,

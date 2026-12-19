@@ -13,7 +13,7 @@
     </head>
 
     <body>
-        <div class="app">
+        <div class="app transaction-layout">
             <!-- Sidebar and mobile menu -->
             <aside class="sidebar" id="sidebar" aria-label="Main menu">
                 <!-- Brand + close button (close button shows on small screens only) -->
@@ -217,7 +217,7 @@
                     </section>
 
                     <!-- Summary cards -->
-                    <section class="summary-grid" aria-label="Summary">
+                    <section class="summary-grid" aria-label="Month-to-date summary">
                         <article class="summary-card">
                             <div class="summary-icon" aria-hidden="true">
                                 <svg
@@ -232,9 +232,9 @@
                                 </svg>
                             </div>
                             <div>
-                                <p class="summary-label">Total income</p>
-                                <p class="summary-value" id="totalIncome">₱0.00</p>
-                                <p class="summary-hint">Money received</p>
+                                <button type="button" class="summary-label" data-chart="income" aria-controls="dashboardChart" aria-pressed="false" aria-describedby="totalIncome">Total income</button>
+                                <p class="summary-value" id="totalIncome">—</p>
+                                <p class="summary-hint">This month</p>
                             </div>
                         </article>
 
@@ -252,14 +252,14 @@
                                 </svg>
                             </div>
                             <div>
-                                <p class="summary-label">Total expenses</p>
-                                <p class="summary-value" id="totalExpenses">₱0.00</p>
-                                <p class="summary-hint">Money spent</p>
+                                <button type="button" class="summary-label" data-chart="expenses" aria-controls="dashboardChart" aria-pressed="true" aria-describedby="totalExpenses">Total expenses</button>
+                                <p class="summary-value" id="totalExpenses">—</p>
+                                <p class="summary-hint">This month</p>
                             </div>
                         </article>
 
                         <article class="summary-card">
-                            <div class="summary-icon" aria-hidden="true">
+                            <div class="summary-icon is-cash-flow" aria-hidden="true">
                                 <svg
                                     viewBox="0 0 24 24"
                                     fill="none"
@@ -268,20 +268,18 @@
                                     stroke-linecap="round"
                                     stroke-linejoin="round"
                                 >
-                                    <ellipse cx="12" cy="5" rx="9" ry="3" />
-                                    <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
-                                    <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+                                    <path d="M7 4v16m-4-4 4 4 4-4M17 20V4m-4 4 4-4 4 4" />
                                 </svg>
                             </div>
                             <div>
-                                <p class="summary-label">Total transactions</p>
-                                <p class="summary-value" id="totalRecords">0</p>
-                                <p class="summary-hint">Income, expenses &amp; transfers</p>
+                                <button type="button" class="summary-label" data-chart="net" aria-controls="dashboardChart" aria-pressed="false" aria-describedby="totalNetCashFlow">Net cash flow</button>
+                                <p class="summary-value" id="totalNetCashFlow">—</p>
+                                <p class="summary-hint">This month<span id="totalLoanProceeds"></span></p>
                             </div>
                         </article>
 
                         <article class="summary-card">
-                            <div class="summary-icon" aria-hidden="true">
+                            <div class="summary-icon is-savings" aria-hidden="true">
                                 <svg
                                     viewBox="0 0 24 24"
                                     fill="none"
@@ -290,15 +288,49 @@
                                     stroke-linecap="round"
                                     stroke-linejoin="round"
                                 >
-                                    <path d="M4 12h16M12 4v16" />
+                                    <path d="M5 19 19 5" />
+                                    <circle cx="7" cy="7" r="3" />
+                                    <circle cx="17" cy="17" r="3" />
                                 </svg>
                             </div>
                             <div>
-                                <p class="summary-label">Net cash flow</p>
-                                <p class="summary-value" id="totalNetCashFlow">₱0.00</p>
-                                <p class="summary-hint">Includes <span id="totalLoanProceeds">₱0.00</span> in loan proceeds</p>
+                                <button type="button" class="summary-label" data-chart="savings" aria-controls="dashboardChart" aria-pressed="false" aria-describedby="savingsRate">Savings rate</button>
+                                <p class="summary-value" id="savingsRate">—</p>
+                                <p class="summary-hint">This month</p>
                             </div>
                         </article>
+                    </section>
+
+                    <section class="transactions dashboard-chart" id="dashboardChart" aria-labelledby="chartTitle">
+                        <div class="transactions-header">
+                            <div aria-live="polite">
+                                <h3 id="chartTitle">Expenses by category</h3>
+                                <p id="chartDates">Loading transactions…</p>
+                            </div>
+                            <div class="chart-controls">
+                                <button type="button" class="button button-secondary" id="categoryToggle" disabled
+                                    aria-expanded="false" aria-controls="categoryFilters">Categories</button>
+                                <div class="chart-period">
+                                    <button type="button" class="button button-secondary" id="chartPrevious" aria-label="Previous period" disabled>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+                                    </button>
+                                    <select class="input" id="chartInterval" aria-label="Chart interval">
+                                        <option value="week">By Week</option>
+                                        <option value="month" selected>By Months</option>
+                                        <option value="quarter">By Quarter</option>
+                                        <option value="year">By Year</option>
+                                    </select>
+                                    <button type="button" class="button button-secondary" id="chartNext" aria-label="Next period" disabled>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="categoryFilters" hidden>
+                            <label class="category-all"><input type="checkbox" id="allCategories" checked /> All categories</label>
+                            <div id="categoryChoices"></div>
+                        </div>
+                        <div id="chartBody"></div>
                     </section>
 
                     <!-- Transactions table -->
@@ -326,17 +358,6 @@
 
                         <div class="table-wrapper">
                             <table class="data-table transaction-table">
-                                <thead>
-                                    <tr>
-                                        <th scope="col">Transaction Date</th>
-                                        <th scope="col">Date of Transaction</th>
-                                        <th scope="col">Transaction Name</th>
-                                        <th scope="col">Category</th>
-                                        <th scope="col">Payment</th>
-                                        <th scope="col" class="cell-amount">Amount</th>
-                                        <th scope="col">Action</th>
-                                    </tr>
-                                </thead>
 
                                 <!-- Rows are added by UniversalJS.js -->
                                 <tbody id="transactionTableBody">
@@ -647,7 +668,7 @@
                             <label for="expenseDate">Date</label>
                             <input id="expenseDate" class="input" type="date" required />
                         </div>
-                        <div class="form-group">
+                        <div class="form-group full-width">
                             <label for="expenseCategory">Category</label>
                             <input
                                 id="expenseCategory"
@@ -659,17 +680,6 @@
                                 autocomplete="off"
                                 maxlength="100"
                                 placeholder="Search categories"
-                                required
-                            />
-                        </div>
-                        <div class="form-group">
-                            <label for="expenseCategoryDefinition">Category Definition</label>
-                            <input
-                                id="expenseCategoryDefinition"
-                                class="input"
-                                type="text"
-                                maxlength="120"
-                                placeholder="Describe this category"
                                 required
                             />
                         </div>
@@ -916,6 +926,7 @@
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <script src="../UniversalJS.js"></script>
         <!-- Dashboard page logic -->
+        <script src="DashboardCharts.js"></script>
         <script src="DashboardJS.js"></script>
     </body>
 </html>

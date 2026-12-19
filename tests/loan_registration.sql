@@ -1,4 +1,4 @@
--- Run in a single transaction as the DB owner. Only the temporary account is credited or debited.
+-- Run after registration history is installed. Only the temporary account is credited or debited.
 -- No Auth accounts or profiles are created. The session claims and every test write roll back.
 begin;
 set local lock_timeout = '3s';
@@ -9,6 +9,8 @@ declare
     bank uuid;
     loan uuid;
     imported uuid;
+    fixed_bill uuid;
+    variable_bill uuid;
     loan_op uuid := gen_random_uuid();
     import_op uuid := gen_random_uuid();
     pay_op uuid := gen_random_uuid();
@@ -45,10 +47,28 @@ begin
         test_date, 12, true, import_op, 'existing', bank, 3, fees) then raise exception 'Duplicate import'; end if;
     if not exists (select from public."Loans" where "LoanID" = imported and "PreviouslyPaid" = 3360
         and "TotalPayable" - "PreviouslyPaid" = 10080)
-        or exists (select from public."Transactions" where "LoanID" = imported)
+        or (select count(*) from public."Transactions" where "LoanID" = imported) <> 1
+        or not exists (select from public."Transactions" where "LoanID" = imported
+            and "Type" = 'Loan Registration' and "OperationID" = import_op and "Amount" = 10080
+            and "Transaction" = 'Imported · Test · Personal Loan' and "Date" = test_date
+            and "BankAccountID" is null and "PaymentSource" = 'No cash movement')
         or exists (select from public."LoanPayments" where "LoanID" = imported)
         or (select "Balance" from public."BankAccounts" where "BankAccountID" = bank) is distinct from 16700
         then raise exception 'Imported history or balance'; end if;
+
+    insert into public."MonthlyBills" ("Name", "Date", "Category", "Vendor", "Amount")
+        values ('Kuryente', test_date, 'Electricity Bill', 'Test', 5000) returning "BillID" into fixed_bill;
+    insert into public."MonthlyBills" ("Name", "Date", "Category", "Vendor", "Amount")
+        values ('Tubig', test_date, 'Water Bill', 'Test', null) returning "BillID" into variable_bill;
+    if (select count(*) from public."Transactions" t join public."MonthlyBills" b
+            on t."OperationID" = b."BillID" and t."UserID" = b."UserID"
+            where b."BillID" in (fixed_bill, variable_bill) and t."Type" = 'Bill Registration'
+            and t."Date" = b."Date" and t.created_at = b.created_at and t."BankAccountID" is null
+            and t."Transaction" = b."Name" || ' · ' || b."Category"
+            and t."Amount" = coalesce(b."Amount", 0) and t."PaymentSource" = 'No cash movement') <> 2
+        or exists (select from public."MonthlyBillPayments" where "BillID" in (fixed_bill, variable_bill))
+        or (select "Balance" from public."BankAccounts" where "BankAccountID" = bank) is distinct from 16700
+        then raise exception 'Bill registration history or balance'; end if;
 
     select * into strict installment from public."LoanPaymentSchedules"
         where "LoanID" = imported and "PeriodNumber" = 1;
@@ -70,6 +90,7 @@ begin
             current_date, gen_random_uuid());
     end loop;
     if (select "Status" from public."Loans" where "LoanID" = imported) is distinct from 'closed'
+        or (select "Amount" from public."Transactions" where "OperationID" = import_op) is distinct from 10080
         or (select sum("Amount") from public."Transactions" where "LoanID" = imported and "Type" = 'Expenses')
             is distinct from 10080
         or (select "Balance" from public."BankAccounts" where "BankAccountID" = bank) is distinct from 6620
@@ -103,6 +124,19 @@ begin
     if not exists (select from public."Loans" where "LoanID" = imported and "Status" = 'closed') then
         raise exception 'Flexible closure';
     end if;
+
+    -- Paying later creates a separate expense and leaves the registration snapshots intact.
+    perform public.record_monthly_bill_payment(fixed_bill, test_date, current_date, 5000, bank);
+    perform public.record_monthly_bill_payment(variable_bill, test_date, current_date, 850, null);
+    if (select sum(t."Amount") from public."MonthlyBillPayments" p join public."Transactions" t
+            on t."TransactionID" = p."TransactionID" where p."BillID" in (fixed_bill, variable_bill)
+            and t."Type" = 'Expenses') is distinct from 5850
+        or (select count(*) from public."Transactions" where "Type" = 'Bill Registration'
+            and (("OperationID" = variable_bill and "Amount" = 0)
+                or ("OperationID" = fixed_bill and "Amount" = 5000))) <> 2
+        or (select "Balance" from public."BankAccounts" where "BankAccountID" = bank) is distinct from 1553.33
+        then raise exception 'Bill payment changed registration or charged incorrectly'; end if;
+
     begin
         perform public.create_loan_with_schedule('Invalid', 100, 0, 'Test', 'Personal Loan',
             test_date, 12, true, gen_random_uuid(), 'new', bank, 0,
@@ -119,6 +153,8 @@ begin
         if sqlerrm <> 'Invalid completed months' then raise; end if;
     end;
     perform set_config('request.jwt.claim.sub', gen_random_uuid()::text, true);
+    if exists (select from public."Transactions" where "OperationID" in (fixed_bill, variable_bill, import_op))
+        then raise exception 'Registrations visible to another user'; end if;
     begin
         perform public.create_loan_with_schedule('Invalid', 100, 0, 'Test', 'Personal Loan',
             test_date, 12, true, gen_random_uuid(), 'new', bank, 0, '{}');
@@ -129,5 +165,5 @@ begin
     reset role;
 end;
 $test$;
-select 'Loan tests passed' result;
+select 'Loan and bill registration tests passed' result;
 rollback;

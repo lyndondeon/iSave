@@ -8,7 +8,7 @@ async function setupDashboard() {
 
     setupSidebar();
     setupLogout();
-    setupTransactionDetailsModal();
+    setupTransactionTable(tableBody);
 
     try {
         // Only logged-in users can see the dashboard
@@ -25,18 +25,24 @@ async function setupDashboard() {
 
         showUserInfo(user);
 
-        // A loan payment affects both the history and the balance.
-        function refreshAfterPayment() {
-            return Promise.all([loadTransactions(tableBody, user.id), loadDashboardBalance(user.id)]);
+        const updateCharts = setupDashboardCharts();
+        async function refreshHistory() {
+            const transactions = await loadTransactions(tableBody, user.id);
+            updateCharts(transactions);
         }
-        const loanPayment = setupLoanPaymentModal(user.id, refreshAfterPayment);
-        setupTransactionModal(tableBody, user.id, loanPayment.open);
+
+        function refreshAfterSave() {
+            return Promise.all([refreshHistory(), loadDashboardBalance(user.id)]);
+        }
+        const loanPayment = setupLoanPaymentModal(user.id, refreshAfterSave);
+        setupTransactionModal(user.id, loanPayment.open, refreshAfterSave);
 
         // Initial load shows the recent transactions before the account total.
-        await loadTransactions(tableBody, user.id);
+        await refreshHistory();
         await loadDashboardBalance(user.id);
     } catch (error) {
         logError("DASHBOARD", error);
+        document.getElementById("chartDates").textContent = "Unable to refresh the dashboard.";
         showTableMessage(tableBody, "Failed to load transactions. Refresh the page to try again.");
     }
 }

@@ -12,7 +12,7 @@
         <link rel="stylesheet" href="../UniversalResponsive.css" />
     </head>
     <body>
-        <div class="app">
+        <div class="app transaction-layout">
             <!-- Sidebar and mobile menu -->
             <aside class="sidebar" id="sidebar" aria-label="Main menu">
                 <div class="sidebar-header">
@@ -262,7 +262,7 @@
                                     <option value="expenses">Expenses</option>
                                     <option value="transfer">Transfer</option>
                                     <option value="proceeds">Loan Proceeds</option>
-                                    <option value="registration">Loan Registration</option>
+                                    <option value="registration">Registrations</option>
                                 </select>
                             </label>
                             <label class="transaction-filter">
@@ -323,7 +323,11 @@
                                     Export CSV
                                 </button>
                                 <button type="button" id="addTransactionBtn" class="button button-primary">
-                                    Add transaction
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                                        stroke-linecap="round" aria-hidden="true">
+                                        <path d="M12 5v14M5 12h14" />
+                                    </svg>
+                                    Add Transaction
                                 </button>
                             </div>
                         </div>
@@ -331,17 +335,6 @@
                         <!-- Rows are filled by renderTransactionRows in UniversalJS.js -->
                         <div class="table-wrapper">
                             <table class="data-table transaction-table">
-                                <thead>
-                                    <tr>
-                                        <th scope="col">Transaction Date</th>
-                                        <th scope="col">Date of Transaction</th>
-                                        <th scope="col">Transaction Name</th>
-                                        <th scope="col">Category</th>
-                                        <th scope="col">Payment</th>
-                                        <th scope="col" class="cell-amount">Amount</th>
-                                        <th scope="col">Action</th>
-                                    </tr>
-                                </thead>
                                 <tbody id="transactionPageBody">
                                     <tr><td colspan="7" class="empty-state">Loading transactions...</td></tr>
                                 </tbody>
@@ -632,7 +625,7 @@
                             <label for="expenseDate">Date</label>
                             <input id="expenseDate" class="input" type="date" required />
                         </div>
-                        <div class="form-group">
+                        <div class="form-group full-width">
                             <label for="expenseCategory">Category</label>
                             <input
                                 id="expenseCategory"
@@ -644,17 +637,6 @@
                                 autocomplete="off"
                                 maxlength="100"
                                 placeholder="Search categories"
-                                required
-                            />
-                        </div>
-                        <div class="form-group">
-                            <label for="expenseCategoryDefinition">Category Definition</label>
-                            <input
-                                id="expenseCategoryDefinition"
-                                class="input"
-                                type="text"
-                                maxlength="120"
-                                placeholder="Describe this category"
                                 required
                             />
                         </div>

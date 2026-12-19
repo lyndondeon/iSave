@@ -6,6 +6,7 @@ async function setupTransactionsPage() {
     if (!body) return;
     setupSidebar();
     setupLogout();
+    setupTransactionTable(body);
     try {
         const { data: sessionData, error: sessionError } = await db.auth.getSession();
         if (sessionError) throw sessionError;
@@ -32,8 +33,7 @@ async function setupTransactionsPage() {
         let page = 1;
 
         // --- Filter the full history before calculating totals or selecting a page ---
-        function matchesDate(date) {
-            const today = getTodayDate();
+        function matchesDate(date, today, monday) {
             switch (dateMode.value) {
                 case "today":
                     return date === today;
@@ -41,14 +41,8 @@ async function setupTransactionsPage() {
                     return date.slice(0, 7) === today.slice(0, 7);
                 case "year":
                     return date.slice(0, 4) === today.slice(0, 4);
-                case "week": {
-                    // Count back to Monday, keeping the current time of day.
-                    const monday = new Date();
-                    const daysSinceMonday = (monday.getDay() + 6) % 7;
-                    monday.setDate(monday.getDate() - daysSinceMonday);
-                    if (!date || new Date(date + "T00:00:00") < monday) return false;
-                    return date <= today;
-                }
+                case "week":
+                    return date >= monday && date <= today;
                 case "custom":
                     if (from.value && date < from.value) return false;
                     if (to.value && date > to.value) return false;
@@ -60,6 +54,8 @@ async function setupTransactionsPage() {
 
         function getFilteredTransactions() {
             const query = search.value.trim().toLowerCase();
+            const today = getTodayDate();
+            const monday = getWeekStart(today);
             return records.filter(item => {
                 const date = String(item.Date || "").slice(0, 10);
                 const itemType = getTransactionType(item);
@@ -70,7 +66,7 @@ async function setupTransactionsPage() {
                 if (source.value === "cash" && paymentSource !== "Cash") return false;
                 if (source.value === "bank" && !item.BankAccountID) return false;
                 if (account.value !== "all" && item.BankAccountID !== account.value) return false;
-                if (!matchesDate(date)) return false;
+                if (!matchesDate(date, today, monday)) return false;
                 if (!query) return true;
 
                 const text = [
@@ -116,7 +112,7 @@ async function setupTransactionsPage() {
                 body,
                 visibleRows,
                 accounts,
-                rows.length
+                records.length
                     ? "No transactions match these filters."
                     : "No transactions have been recorded yet."
             );
@@ -172,14 +168,16 @@ async function setupTransactionsPage() {
             const rows = getFilteredTransactions();
             // Keep the first six columns in table order and export amounts as numbers.
             const columns = TRANSACTION_COLUMNS.filter(column => column.value);
-            const loanTypes = { proceeds: "Loan Proceeds", registration: "Loan Registration" };
+            const exportTypes = { proceeds: "Loan Proceeds", registration: "Loan Registration" };
             const csvRows = [
                 [...columns.map(column => column.label), "Type", "Sender", "Receiver", "Purpose"],
                 ...rows.map(item => [
-                    ...columns.map(column =>
-                        column.label === "Amount" ? Math.abs(Number(item.Amount) || 0) : column.value(item, accounts)
-                    ),
-                    loanTypes[getTransactionType(item)] || getTransactionType(item),
+                    ...columns.map(column => {
+                        if (column.label !== "Amount") return column.value(item, accounts);
+                        if (isBillRegistration(item) && Number(item.Amount) === 0) return "Variable";
+                        return Math.abs(Number(item.Amount) || 0);
+                    }),
+                    isBillRegistration(item) ? "Bill Registration" : exportTypes[getTransactionType(item)] || getTransactionType(item),
                     item.Sender,
                     item.Reciever,
                     item.Purpose
@@ -228,12 +226,11 @@ async function setupTransactionsPage() {
             renderPage();
         });
 
-        setupTransactionDetailsModal();
         document.getElementById("exportTransactions").addEventListener("click", exportTransactions);
 
         // --- Load now and reload after a successful save ---
         const loanPayment = setupLoanPaymentModal(userId, reloadTransactions);
-        setupTransactionModal(null, userId, loanPayment.open, reloadTransactions);
+        setupTransactionModal(userId, loanPayment.open, reloadTransactions);
         await reloadTransactions();
     } catch (error) {
         logError("TRANSACTIONS PAGE", error);

@@ -964,34 +964,31 @@ select.input option:disabled {
     white-space: nowrap;
 }
 
-.transaction-table .cell-transaction,
-.transaction-table .cell-source {
+.transaction-table td {
     overflow-wrap: anywhere;
 }
 
-.transaction-income {
-    color: var(--success);
-}
-
-.transaction-expense {
-    color: var(--danger);
+.transaction-income,
+.transaction-proceeds {
+    color: #247346;
 }
 
 .transaction-expenses {
     color: var(--danger);
 }
 
-.transaction-proceeds {
-    color: var(--brand-dark);
-}
-
-.transaction-registration,
 .transaction-transfer {
-    color: var(--text-secondary);
+    color: #285ba8;
 }
 
-.transaction-table .cell-amount {
-    white-space: nowrap;
+.transaction-opening,
+.transaction-registration {
+    color: #59665e;
+}
+
+.transaction-detail-row:last-child span {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
 }
 
 /* View details button */

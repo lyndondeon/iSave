@@ -151,10 +151,6 @@
     .transaction-filter-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-
-    .transaction-table td {
-        overflow-wrap: anywhere;
-    }
 }
 
 /* Transaction filters and pagination on phones */
@@ -199,6 +195,7 @@
 
     .transaction-header-actions {
         width: 100%;
+        flex-wrap: wrap;
     }
 
     .transaction-header-actions .button {
@@ -214,6 +211,7 @@
     .transaction-pagination > div {
         width: 100%;
         justify-content: space-between;
+        flex-wrap: wrap;
     }
 }
 
@@ -325,33 +323,39 @@
     }
 }
 
-/* Keep both dates and the action visible when the table has less space. */
-@media (min-width: 721px) and (max-width: 1180px) {
-    .transaction-table th,
-    .transaction-table td {
-        padding-left: 9px;
-        padding-right: 9px;
+/* Leave room for long names and payment routes between the dates and amounts. */
+@media (width > 720px) {
+    .transaction-table th:nth-child(3) {
+        width: 22%;
     }
 
-    .transaction-table th:first-child {
-        width: 98px;
+    .transaction-table .cell-category {
+        min-width: 7.5em;
+    }
+
+    .transaction-table th:nth-child(5) {
+        width: 16%;
+    }
+}
+
+@media (720px < width <= 1180px) {
+    .transaction-table th,
+    .transaction-table td {
+        padding-inline: clamp(6px, 2vw - 9px, 14px);
+    }
+
+    .transaction-table th,
+    .transaction-table .cell-date {
         white-space: normal;
     }
 
-    .transaction-table .cell-transaction {
-        width: 23%;
+    .transaction-table th:nth-child(-n+2) {
+        width: 13%;
     }
 }
 
-/* Tablets and phones use the same slide-in menu as narrow Dashboards. */
-@media (max-width: 960px) {
-    .app {
-        container: compact-navigation / inline-size;
-    }
-}
-
-/* Use the viewport breakpoints above so hiding the scrollbar cannot close the menu. */
-@container compact-navigation (width > 0px) {
+/* Every app page uses the Dashboard's viewport breakpoint, independent of scrollbars. */
+@media (width < 1440px) {
     .hamburger,
     .close-sidebar {
         display: inline-flex;
@@ -457,6 +461,44 @@
         width: 100%;
     }
 
+    .chart-controls,
+    .chart-period {
+        width: 100%;
+    }
+
+    .chart-period .button {
+        width: 44px;
+        flex: none;
+    }
+
+    .chart-period select {
+        flex: 1;
+    }
+
+    #categoryFilters,
+    #chartBody {
+        padding: 14px 16px;
+    }
+
+    #categoryFilters label {
+        min-height: 44px;
+    }
+
+    .expense-breakdown {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .expense-legend li {
+        gap: 7px;
+        font-size: 13px;
+        grid-template-columns: 11px minmax(0, 1fr) fit-content(43%) 50px;
+    }
+
+    .trend-legend {
+        justify-content: center;
+    }
+
     .banks-panel-header .button {
         width: 100%;
     }
@@ -506,9 +548,16 @@
     .data-table td::before {
         content: attr(data-label);
         flex-shrink: 0;
+        max-width: 45%;
         color: var(--text-secondary);
         font-weight: 600;
         text-align: left;
+    }
+
+    .transaction-detail-row {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: 12px;
+        overflow-wrap: anywhere;
     }
 
     .data-table td.cell-purpose {
@@ -581,6 +630,20 @@
 
     .overview {
         padding: 22px 18px;
+    }
+
+    .expense-legend li {
+        grid-template-columns: 11px minmax(0, 1fr) auto;
+        row-gap: 2px;
+    }
+
+    .expense-legend li > span:nth-child(2) {
+        grid-column: 2 / -1;
+    }
+
+    .expense-legend strong {
+        grid-column: 2;
+        text-align: left;
     }
 
     .savings-note {
