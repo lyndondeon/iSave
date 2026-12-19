@@ -57,7 +57,6 @@ async function setupCalendarPage() {
         message.textContent = text;
         message.hidden = !text;
         content.classList.toggle("calendar-unavailable", Boolean(text));
-        document.getElementById("calendarSettings").disabled = Boolean(text);
     }
 
     async function refreshCalendar() {
@@ -463,24 +462,6 @@ async function setupCalendarPage() {
         });
     }
 
-    function openSettings() {
-        dialogBody.replaceChildren();
-        const view = document.createElement("select");
-        view.add(new Option("Month", "month"));
-        view.add(new Option("List", "list"));
-        view.value = listMode ? "list" : "month";
-        const type = filter.cloneNode(true);
-        type.value = filter.value;
-        addField("calendarSettingView", "Calendar view", view);
-        addField("calendarSettingType", "Payment type", type);
-        openDialog("Calendar settings", "Choose your calendar view and payment type.", "Apply", () => {
-            listMode = view.value === "list";
-            filter.value = type.value;
-            dialog.close();
-            renderCalendar();
-        });
-    }
-
     // --- Calendar controls ---
     function changeMonth(step) {
         selected = new Date(selected.getFullYear(), selected.getMonth() + step, 1);
@@ -518,7 +499,6 @@ async function setupCalendarPage() {
         toggleUpcoming.setAttribute("aria-expanded", String(expanded));
     });
 
-    document.getElementById("calendarSettings").addEventListener("click", openSettings);
     closeButton.addEventListener("click", () => dialog.close());
     cancelButton.addEventListener("click", () => dialog.close());
     dialog.addEventListener("cancel", event => {

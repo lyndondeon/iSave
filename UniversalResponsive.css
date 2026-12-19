@@ -140,7 +140,7 @@
 }
 
 /* Dashboard | Summary grid */
-@media (max-width: 960px) {
+@media (width < 1200px) {
     .summary-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -219,10 +219,6 @@
 
 /* Loans and Monthly Bills | Schedules and payments */
 @media (max-width: 960px) {
-    .loan-summary-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
     .due-schedule-details {
         grid-template-columns: 1fr;
         gap: 3px;
@@ -347,8 +343,15 @@
     }
 }
 
-/* Tablets (960px and below) | Slide-in sidebar */
+/* Tablets and phones use the same slide-in menu as narrow Dashboards. */
 @media (max-width: 960px) {
+    .app {
+        container: compact-navigation / inline-size;
+    }
+}
+
+/* Use the viewport breakpoints above so hiding the scrollbar cannot close the menu. */
+@container compact-navigation (width > 0px) {
     .hamburger,
     .close-sidebar {
         display: inline-flex;
@@ -937,6 +940,6 @@
     :where(.app-page, .app-page *)::before,
     :where(.app-page, .app-page *)::after {
         animation-duration: 0.01ms !important;
-        transition-duration: 0.01ms !important;
+        transition-duration: 0s !important;
     }
 }

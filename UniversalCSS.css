@@ -720,7 +720,7 @@
 /* Summary totals */
 .loan-summary-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
 }
 
@@ -741,7 +741,7 @@
 .loan-metric strong {
     display: block;
     margin: 7px 0 4px;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
     font-size: clamp(20px, 2.3vw, 27px);
     font-weight: 800;
     font-variant-numeric: tabular-nums;

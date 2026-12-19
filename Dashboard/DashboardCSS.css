@@ -1,10 +1,31 @@
 /* iSave | Dashboard */
 
+/* Allow the sidebar to slide out sooner on the four-card Dashboard. */
+@media (width < 1440px) {
+    .app {
+        container: compact-navigation / inline-size;
+    }
+}
+
+.overview-balance {
+    max-width: 100%;
+}
+
 /* Summary cards */
 .summary-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
+}
+
+.summary-card > div:last-child {
+    min-width: 0;
+}
+
+.summary-value,
+.overview-balance strong,
+#totalLoanProceeds {
+    white-space: nowrap;
 }
 
 /* Savings note */

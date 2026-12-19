@@ -1040,7 +1040,47 @@ function showUserInfo(user) {
     }
 }
 
-// --- Sidebar (slide-in menu on tablets and phones) ---
+// --- Summary cards ---
+// Keep the normal font size unless the full amount needs more room.
+function setupSummaryAmounts() {
+    if (!document.querySelector(".summary-grid, .loan-summary-grid")) return;
+
+    const amounts = document.querySelectorAll(".overview-balance strong, .summary-value, .loan-metric strong");
+    const text = document.createRange();
+
+    function fitAmounts() {
+        amounts.forEach(function (amount) {
+            amount.style.fontSize = "";
+        });
+
+        // Measure the text separately so fractional card widths are preserved.
+        const sizes = Array.from(amounts, function (amount) {
+            text.selectNodeContents(amount);
+            const textWidth = text.getBoundingClientRect().width;
+            const width = amount.getBoundingClientRect().width;
+            if (!width || textWidth <= width) return "";
+
+            const size = parseFloat(getComputedStyle(amount).fontSize);
+            return size * (width - 1) / textWidth + "px";
+        });
+
+        amounts.forEach(function (amount, index) {
+            amount.style.fontSize = sizes[index];
+        });
+    }
+
+    // Totals can change after loading, recording a payment or switching months.
+    const observer = new MutationObserver(fitAmounts);
+    amounts.forEach(function (amount) {
+        observer.observe(amount, { childList: true });
+    });
+    window.addEventListener("resize", fitAmounts);
+    document.fonts.ready.then(fitAmounts);
+}
+
+document.addEventListener("DOMContentLoaded", setupSummaryAmounts);
+
+// --- Sidebar (slide-in menu on narrow screens) ---
 function setupSidebar() {
     const sidebar = document.getElementById("sidebar");
     const openButton = document.getElementById("openSidebar");
@@ -1048,9 +1088,6 @@ function setupSidebar() {
     const backdrop = document.getElementById("sidebarBackdrop");
 
     if (!sidebar || !openButton || !closeButton || !backdrop) return;
-
-    // Must match the 960px breakpoint in UniversalResponsive.css
-    const desktopScreen = window.matchMedia("(min-width: 961px)");
 
     function openSidebar() {
         sidebar.classList.add("open");
@@ -1088,10 +1125,11 @@ function setupSidebar() {
         }
     });
 
-    // Reset the menu when the screen becomes desktop size
-    desktopScreen.addEventListener("change", function (event) {
-        if (event.matches) closeSidebar();
+    // Reset the menu when the permanent sidebar takes over.
+    const menuObserver = new ResizeObserver(function () {
+        if (!openButton.offsetWidth && sidebar.classList.contains("open")) closeSidebar();
     });
+    menuObserver.observe(openButton);
 }
 
 // --- Log out ---
