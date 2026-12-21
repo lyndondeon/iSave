@@ -1,0 +1,173 @@
+/* Goals and Plans shares the Monthly Bills grids, cards and bottom sheet. */
+.progress-fill {
+    width: 0;
+}
+
+.due-schedule-details, .due-loan-name, .loan-card-heading h4 {
+    min-width: 0;
+}
+
+.due-schedule-row, #goalScheduleCaption {
+    overflow-wrap: anywhere;
+}
+
+.due-schedule-row > strong {
+    min-width: 0;
+    text-align: right;
+}
+
+.loan-list-count, .toggle {
+    flex-shrink: 0;
+}
+
+#typeLabel {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.goal-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: space-between;
+}
+
+.goal-options label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.goal-options input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--primary);
+}
+
+.goal-duration {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 8px;
+}
+
+#goalForm .input {
+    min-width: 0;
+}
+
+#goalForm .input:disabled, #goalEstimate {
+    background-color: var(--background);
+    opacity: 1;
+}
+
+#goalForm .date-label-row {
+    flex-wrap: wrap;
+}
+
+.goal-date {
+    position: relative;
+}
+
+/* Keep the native date picker and show the same short dates as the cards. */
+.goal-date span {
+    position: absolute;
+    inset: 1px 36px 1px 12px;
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    font-size: 14px;
+    pointer-events: none;
+}
+
+.goal-date input:focus + span, .goal-date span:empty {
+    display: none;
+}
+
+.goal-date input:disabled + span {
+    background: var(--background);
+    color: var(--text-secondary);
+}
+
+.goal-lock {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    right: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: var(--text-secondary);
+}
+
+#goalAmount:enabled ~ .goal-lock,
+#goalEnd:enabled ~ .goal-lock {
+    display: none;
+}
+
+#goalEnd:disabled::-webkit-calendar-picker-indicator {
+    display: none;
+}
+
+.amount-field .input:read-only {
+    padding-right: 36px;
+}
+
+/* Use the app dropdown colors in browsers that support styling native pickers. */
+@supports (appearance: base-select) {
+    #goalForm select, #goalForm select::picker(select) {
+        appearance: base-select;
+    }
+
+    #goalForm select::picker-icon, #goalForm option::checkmark, #goalForm option:disabled {
+        display: none;
+    }
+
+    #goalForm select::picker(select) {
+        padding: 5px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: 0 8px 24px rgba(20, 35, 25, 0.15);
+        font-size: 14px;
+        margin-block: 4px;
+    }
+
+    #goalForm option {
+        padding: 9px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+
+    #goalForm option:hover, #goalForm option:checked {
+        color: var(--brand-dark);
+        background: var(--brand-soft);
+    }
+}
+
+@media (max-width: 720px) {
+    #goalSchedule .due-schedule-row {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    #goalSchedule .due-schedule-details {
+        flex: 1 1 100px;
+    }
+
+    #goalSchedule .due-schedule-row > strong {
+        margin-left: auto;
+    }
+
+    .goal-date span {
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 420px) {
+    .goal-options {
+        flex-direction: column;
+    }
+}

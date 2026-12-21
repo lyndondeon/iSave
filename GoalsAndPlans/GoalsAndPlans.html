@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<!-- iSave | Goals and Plans -->
+<html lang="en" class="app-page">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Goals and Plans | iSave</title>
+        <!-- Stylesheets in cascade order -->
+        <link rel="stylesheet" href="../AppBase.css" />
+        <link rel="stylesheet" href="GoalsAndPlansCSS.css" />
+        <link rel="stylesheet" href="../UniversalCSS.css" />
+        <link rel="stylesheet" href="../UniversalResponsive.css" />
+    </head>
+    <body>
+        <div class="app">
+            <!-- Sidebar and mobile menu -->
+            <aside class="sidebar" id="sidebar" aria-label="Main menu">
+                <div class="sidebar-header">
+                    <div class="brand">
+                        <div class="brand-logo" aria-hidden="true">i</div>
+                        <span class="brand-name">iSave</span>
+                    </div>
+                    <button type="button" id="closeSidebar" class="close-sidebar" aria-label="Close menu">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="22"
+                            height="22"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Page links -->
+                <nav class="sidebar-nav">
+                    <a href="../Dashboard/Dashboard.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 10.5 12 3l9 7.5" />
+                            <path d="M5 9.5V21h14V9.5" />
+                        </svg>
+                        Dashboard
+                    </a>
+                    <a href="../Transactions/Transactions.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                        </svg>
+                        Transactions
+                    </a>
+                    <a href="../Loans/Loans.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 3v18h18" />
+                            <path d="M7 15v2M12 10v7M17 6v11" />
+                        </svg>
+                        Loans
+                    </a>
+                    <a href="../MonthlyBills/MonthlyBills.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21V3ZM9 8h6M9 12h4" />
+                        </svg>
+                        Monthly Bills
+                    </a>
+                    <a href="../GoalsAndPlans/GoalsAndPlans.html" class="nav-link active" aria-current="page">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <circle cx="12" cy="12" r="9" />
+                            <circle cx="12" cy="12" r="5" />
+                            <circle cx="12" cy="12" r="1" />
+                        </svg>
+                        Goals and Plans
+                    </a>
+                    <a href="../Calendar/Calendar.HTML" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <rect x="3" y="5" width="18" height="16" rx="2" />
+                            <path d="M16 3v4M8 3v4M3 10h18M8 14h.1M12 14h.1M16 14h.1M8 17h.1M12 17h.1" />
+                        </svg>
+                        Calendar
+                    </a>
+                    <a href="../Banks/Banks.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 10h18M5 10V7l7-4 7 4v3M5 10v9m4-9v9m6-9v9m4-9v9M3 21h18" />
+                        </svg>
+                        Banks
+                    </a>
+                </nav>
+
+                <!-- Log out and savings reminder -->
+                <div class="sidebar-footer">
+                    <button type="button" id="logoutButton" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <path d="m16 17 5-5-5-5M21 12H9" />
+                        </svg>
+                        Log out
+                    </button>
+                    <p class="sidebar-quote">"Small steps today, big savings tomorrow."</p>
+                </div>
+            </aside>
+
+            <!-- Backdrop for the mobile menu -->
+            <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+            <div class="main-area">
+                <!-- Page title and user profile -->
+                <header class="topbar">
+                    <button
+                        type="button"
+                        id="openSidebar"
+                        class="hamburger"
+                        aria-label="Open menu"
+                        aria-controls="sidebar"
+                        aria-expanded="false"
+                    >
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="22"
+                            height="22"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M3 6h18M3 12h18M3 18h18" />
+                        </svg>
+                    </button>
+                    <div class="page-title">
+                        <h1>Goals and Plans</h1>
+                        <p>Personal finance manager</p>
+                    </div>
+                    <div class="topbar-right">
+                        <span class="system-label">Personal database</span>
+                        <div class="user-avatar" id="userAvatar" aria-hidden="true">U</div>
+                    </div>
+                </header>
+
+                <!-- Main content -->
+                <main class="main-content loans-content">
+                    <!-- Savings goals and Add Goal button -->
+                    <section class="loans-intro">
+                        <div>
+                            <h2>Goals and Plans</h2>
+                            <p>Track your savings goals and upcoming contributions.</p>
+                        </div>
+                        <div class="loans-intro-actions">
+                            <p class="loans-month" id="goalMonthLabel"></p>
+                            <button type="button" class="button button-primary" id="addGoalButton" disabled>
+                                Add Goal
+                            </button>
+                        </div>
+                    </section>
+
+                    <!-- Savings totals -->
+                    <section class="loan-summary-grid" aria-label="Goals and plans summary">
+                        <article class="loan-metric">
+                            <span>Total Saved</span>
+                            <strong id="goalTotalSaved">₱0.00</strong>
+                            <small>Across all goals</small>
+                        </article>
+                        <article class="loan-metric">
+                            <span>Saved This Month</span>
+                            <strong id="goalMonthSaved">₱0.00</strong>
+                            <small id="goalContributionCount">0 contributions</small>
+                        </article>
+                        <article class="loan-metric">
+                            <span>Active Goals</span>
+                            <strong id="goalActiveCount">0</strong>
+                            <small id="goalCategoryCount">0 categories</small>
+                        </article>
+                        <article class="loan-metric">
+                            <span>Upcoming</span>
+                            <strong id="goalUpcomingCount">0</strong>
+                            <small>Due in the next 7 days</small>
+                        </article>
+                    </section>
+
+                    <!-- Schedule for this month -->
+                    <section class="loan-panel schedule-panel" aria-labelledby="goalScheduleTitle">
+                        <div class="loan-panel-header">
+                            <div>
+                                <h3 id="goalScheduleTitle">Due Dates for the Month</h3>
+                                <p>Monthly savings schedule</p>
+                            </div>
+                            <button
+                                type="button"
+                                class="button button-secondary"
+                                id="toggleGoalSchedule"
+                                aria-expanded="false"
+                            >
+                                View
+                            </button>
+                        </div>
+
+                        <!-- Contribution progress -->
+                        <div class="schedule-progress">
+                            <div class="schedule-progress-values">
+                                <strong id="goalScheduledTotal">0 of 0</strong>
+                                <span>contributions made this month</span>
+                            </div>
+                            <div
+                                class="progress-track"
+                                role="progressbar"
+                                aria-label="Contributions made this month"
+                                aria-valuemin="0"
+                                aria-valuemax="100"
+                                aria-valuenow="0"
+                            >
+                                <div class="progress-fill"></div>
+                            </div>
+                            <p id="goalScheduleCaption">Add goals to see your monthly schedule.</p>
+                        </div>
+
+                        <!-- Due dates for this month -->
+                        <div id="goalSchedule" class="due-schedules" hidden></div>
+                    </section>
+
+                    <!-- Goal cards -->
+                    <section class="loan-panel" aria-labelledby="goalListTitle">
+                        <div class="loan-panel-header">
+                            <div>
+                                <h3 id="goalListTitle">List of Goals and Plans</h3>
+                                <p>Your savings goals and next due dates</p>
+                            </div>
+                            <span class="loan-list-count" id="goalListCount">0 goals</span>
+                        </div>
+                        <div id="goalCards" class="loan-card-grid" aria-live="polite">
+                            <p class="loan-empty">Loading your goals...</p>
+                        </div>
+                    </section>
+                </main>
+
+                <!-- Footer -->
+                <footer class="footer">
+                    <span>iSave Database Management System</span>
+                    <span>Simple. Organized. Secure.</span>
+                </footer>
+            </div>
+        </div>
+
+        <!-- Add a savings goal -->
+        <div class="modal-overlay" id="goalModal" hidden>
+            <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="goalTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="goalTitle">Add Goal</h2>
+                        <p>Choose when to save and how your goal ends.</p>
+                    </div>
+                    <button type="button" class="modal-close" id="closeGoalModal" aria-label="Close">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="20"
+                            height="20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <form id="goalForm" class="transaction-form">
+                    <div class="form-body loan-payment-fields">
+                        <div class="form-group">
+                            <label for="goalName">Name</label>
+                            <input id="goalName" class="input" maxlength="100" placeholder="e.g. Japan Trip" required />
+                        </div>
+                        <div class="form-group">
+                            <label for="goalStart">Start date</label>
+                            <div class="goal-date">
+                                <input id="goalStart" class="input" type="date" min="0100-01-01" max="9999-12-31" required />
+                                <span aria-hidden="true"></span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="goalCategory">Category</label>
+                            <select id="goalCategory" class="input" required>
+                                <option value="" disabled selected>Select a category</option>
+                                <option>Travel</option>
+                                <option>Emergency</option>
+                                <option>Education</option>
+                                <option>Home</option>
+                                <option>Vehicle</option>
+                                <option>Health</option>
+                                <option>Gadgets</option>
+                                <option>Retirement</option>
+                                <option>Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="goalFrequency">Savings frequency</label>
+                            <select id="goalFrequency" class="input" aria-describedby="frequencyHint">
+                                <option value="weekly">Weekly</option>
+                                <option value="monthly" selected>Monthly</option>
+                                <option value="quarterly">Quarterly</option>
+                                <option value="semiannual">Semiannually (every 6 months)</option>
+                                <option value="yearly">Yearly</option>
+                            </select>
+                            <p class="field-hint" id="frequencyHint"></p>
+                        </div>
+
+                        <div class="form-group full-width" role="radiogroup" aria-labelledby="typeLabel" aria-describedby="typeHint">
+                            <span id="typeLabel">Goal type</span>
+                            <div class="goal-options">
+                                <label><input type="radio" name="goalType" value="amount" />Target Amount</label>
+                                <label><input type="radio" name="goalType" value="date" />Target Date</label>
+                                <label><input type="radio" name="goalType" value="custom" checked />Custom Plan</label>
+                            </div>
+                            <p class="field-hint" id="typeHint"></p>
+                        </div>
+                        <div class="form-group full-width">
+                            <div class="date-label-row">
+                                <label for="goalAmount">Target amount</label>
+                                <label class="toggle">
+                                    <input id="setAmount" type="checkbox" checked />
+                                    <span class="toggle-track" aria-hidden="true"></span>
+                                    Set amount
+                                </label>
+                            </div>
+                            <div class="amount-field">
+                                <span aria-hidden="true">₱</span>
+                                <input id="goalAmount" class="input" inputmode="decimal" placeholder="0.00" maxlength="18" required />
+                                <svg class="goal-lock" aria-hidden="true"><use href="#lockIcon" /></svg>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="goalDuration">Duration</label>
+                            <div class="goal-duration">
+                                <input id="goalDuration" class="input" type="number" inputmode="numeric" min="1" value="12" placeholder="—" />
+                                <select id="durationUnit" class="input" aria-label="Duration unit">
+                                    <option value="weeks">Weeks</option>
+                                    <option value="months" selected>Months</option>
+                                    <option value="years">Years</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <div class="date-label-row">
+                                <label for="goalEnd">End date</label>
+                                <label class="toggle">
+                                    <input id="setDate" type="checkbox" checked />
+                                    <span class="toggle-track" aria-hidden="true"></span>
+                                    Set date
+                                </label>
+                            </div>
+                            <div class="goal-date">
+                                <input id="goalEnd" class="input" type="date" max="9999-12-31" required />
+                                <span aria-hidden="true"></span>
+                                <svg class="goal-lock" aria-hidden="true"><use href="#lockIcon" /></svg>
+                            </div>
+                        </div>
+
+                        <div class="form-group full-width">
+                            <div class="date-label-row">
+                                <label for="goalEstimate">Estimated amount per contribution</label>
+                                <label class="toggle">
+                                    <input id="autoCalculate" type="checkbox" checked />
+                                    <span class="toggle-track" aria-hidden="true"></span>
+                                    Auto-calculate
+                                </label>
+                            </div>
+                            <div class="amount-field">
+                                <span aria-hidden="true">₱</span>
+                                <input id="goalEstimate" class="input" value="0.00" readonly aria-describedby="estimateHint" />
+                                <svg class="goal-lock" aria-hidden="true"><use href="#lockIcon" /></svg>
+                            </div>
+                            <p class="field-hint" id="estimateHint" aria-live="polite"></p>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="button button-secondary" id="cancelGoalModal">Cancel</button>
+                        <button type="submit" class="button button-primary">Save Goal</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+            <symbol id="lockIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <rect x="5" y="10" width="14" height="11" rx="2" />
+                <path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2" />
+            </symbol>
+        </svg>
+        <!-- Existing app shell for the sidebar, profile and log out. Goals stay in this browser. -->
+        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
+                onerror="window.supabase = { createClient: () => null }"></script>
+        <script src="../UniversalJS.js"></script>
+        <script src="GoalsAndPlansJS.js"></script>
+    </body>
+</html>
