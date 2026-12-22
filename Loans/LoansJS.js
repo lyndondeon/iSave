@@ -361,6 +361,7 @@ async function setupLoansPage() {
     document.getElementById("scheduleTitle").textContent = `Due Date for the Month of ${monthLabel}`;
 
     // Reload all three lists together when a loan or payment changes.
+    let archived = false;
     let loans = [];
     let schedules = [];
     let payments = [];
@@ -441,16 +442,18 @@ async function setupLoansPage() {
     // --- Loan cards in alphabetical order ---
     function renderLoanCards() {
         loanCards.replaceChildren();
-        const orderedLoans = loans.slice().sort((a, b) => String(a.Name).localeCompare(String(b.Name)));
-        const activeCount = orderedLoans.filter(
+        const orderedLoans = loans.filter(loan => (loan.Status === "closed") === archived)
+            .sort((a, b) => String(a.Name).localeCompare(String(b.Name)));
+        const activeCount = loans.filter(
             loan => loan.Status === "active" && loanRemainingCents(loan, payments) > 0
         ).length;
         document.getElementById("loanListCount").textContent =
             `${orderedLoans.length} ${orderedLoans.length === 1 ? "loan" : "loans"}`;
+        document.getElementById("activeLoanCount").textContent = activeCount + (activeCount === 1 ? " active loan" : " active loans");
         if (!orderedLoans.length) {
             const empty = createTextElement(
                 "div",
-                "You don't have any loans yet. Add a loan to get started.",
+                archived ? "No archived loans." : "No active loans. Add a loan to get started.",
                 "loan-empty"
             );
             loanCards.appendChild(empty);
@@ -459,8 +462,6 @@ async function setupLoansPage() {
         for (const loan of orderedLoans) {
             loanCards.appendChild(createLoanCard(loan));
         }
-        document.getElementById("activeLoanCount").textContent =
-            `${activeCount} active ${activeCount === 1 ? "loan" : "loans"}`;
     }
 
     // Build a single card from the loan and its payment history.
@@ -525,9 +526,14 @@ async function setupLoansPage() {
             const pay = document.createElement("button");
             pay.type = "button";
             pay.className = "button button-secondary loan-card-pay";
-            pay.textContent = "Pay Loan";
+            pay.textContent = "View Loan";
             pay.addEventListener("click", () => loanPayment.open(loan.LoanID));
             card.appendChild(pay);
+        }
+        if (archived) {
+            const last = payments.filter(p => p.LoanID === loan.LoanID).map(p => p.PaymentDate).sort().pop();
+            archiveDetails(card, "Loan date", loan.DateOfLoan, loan.ClosedDate || (remainingCents === 0 ? last : null),
+                loan.ClosingReason || (remainingCents === 0 ? "Complete" : null));
         }
         return card;
     }
@@ -578,6 +584,10 @@ async function setupLoansPage() {
     // Connect the add and payment dialogs before the initial load.
     const loanPayment = setupLoanPaymentModal(user.id, refreshLoans);
     setupAddLoanModal(user.id, refreshLoans);
+    setupArchiveView("Loans", value => {
+        archived = value;
+        renderLoanCards();
+    });
     document.getElementById("toggleDueSchedules").addEventListener("click", event => {
         toggleSchedule(event.currentTarget, document.getElementById("dueSchedules"));
     });

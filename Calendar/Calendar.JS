@@ -47,6 +47,7 @@ async function setupCalendarPage() {
     const message = document.getElementById("calendarMessage");
     let installments = [];
     let bills = [];
+    let goals = [];
     let billPayments = new Map();
     let accounts = [];
     let saving = false;
@@ -64,10 +65,11 @@ async function setupCalendarPage() {
         loading = true;
         content.setAttribute("aria-busy", "true");
         try {
-            const [{ loans, schedules, payments }, monthlyBills, postedBills, bankAccounts] = await Promise.all([
+            const [{ loans, schedules, payments }, monthlyBills, postedBills, plans, bankAccounts] = await Promise.all([
                 loadLoanData(user.id),
                 loadMonthlyBills(user.id),
                 loadMonthlyBillPayments(user.id),
+                loadGoals(user.id),
                 loadUserRows(user.id, "BankAccounts", "BankAccountID,Name,Balance", "BankAccountID")
             ]);
             const loansById = new Map(loans.map(loan => [loan.LoanID, loan]));
@@ -104,6 +106,7 @@ async function setupCalendarPage() {
                     paid
                 });
             }
+            goals = plans;
             bills = monthlyBills;
             billPayments = postedBills;
             accounts = bankAccounts.sort((a, b) => a.Name.localeCompare(b.Name));
@@ -122,11 +125,16 @@ async function setupCalendarPage() {
     function getMonthPayments() {
         const monthKey = localDateKey(selected).slice(0, 7);
         const items = installments.filter(item => item.key.startsWith(monthKey));
+        const through = localDateKey(new Date(selected.getFullYear(), selected.getMonth() + 1, 0));
+        for (const goal of goals) {
+            items.push(...goalDues(goal, monthKey + "-01", through));
+        }
         for (const bill of bills) {
             const date = monthlyBillDueDate(bill.Date, selected);
             if (!date) continue;
             const key = localDateKey(date);
             const payment = billPayments.get(bill.BillID + ":" + key);
+            if (bill.Status === "closed" && !payment) continue;
             const amount = payment ? payment.Amount : bill.Amount;
             items.push({
                 type: "bill",
@@ -146,7 +154,7 @@ async function setupCalendarPage() {
             .map(item => {
                 const remaining = item.total === null ? null : Math.max(0, item.total - item.paid);
                 let status = "upcoming";
-                if (remaining === 0) status = "paid";
+                if (remaining === 0 && (item.type !== "goal" || item.paid)) status = "paid";
                 else if (item.key === todayKey) status = "today";
                 else if (item.key < todayKey) status = "overdue";
                 return { ...item, remaining, status };
@@ -187,7 +195,7 @@ async function setupCalendarPage() {
             const variable = rows.filter(item => item.total === null).length;
             let hint = paymentCount(rows.length);
             if (variable && (group === "all" || group === "overdue")) {
-                hint = variable + (variable === 1 ? " variable bill excluded" : " variable bills excluded");
+                hint = variable + (variable === 1 ? " variable amount excluded" : " variable amounts excluded");
             }
             if (group === "remaining" && rows.some(item => item.status === "overdue")) {
                 hint = "Includes overdue";
@@ -254,7 +262,8 @@ async function setupCalendarPage() {
         const bill = "M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21V3ZM9 8h6M9 12h4";
         const electricity = "M13.5 2L4 14h7l-1 8 10-13h-7.5L13.5 2Z";
         const loan = "M3 3v18h18M7 15v2M12 10v7M17 6v11";
-        path.setAttribute("d", item.type === "loan" ? loan : item.category.toLowerCase() === "electricity bill" ? electricity : bill);
+        const goal = "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 12h.01";
+        path.setAttribute("d", item.type === "goal" ? goal : item.type === "loan" ? loan : item.category.toLowerCase() === "electricity bill" ? electricity : bill);
         icon.appendChild(path);
         return icon;
     }
@@ -361,12 +370,12 @@ async function setupCalendarPage() {
         dialogBody.replaceChildren();
         const paid = item.status === "paid";
         const details = {
-            Vendor: item.vendor,
+            ...(item.type === "goal" ? { Category: item.category } : { Vendor: item.vendor }),
             "Due date": formatDate(item.key),
             Status: statusLabels[item.status],
             Amount: amountLabel(item.total)
         };
-        if (item.paymentDate) details["Paid on"] = formatDate(item.paymentDate);
+        if (item.paymentDate) details[item.type === "goal" ? "Saved on" : "Paid on"] = formatDate(item.paymentDate);
         if (item.paid && !paid) {
             details.Paid = amountLabel(item.paid);
             details.Remaining = amountLabel(item.remaining);
@@ -379,6 +388,8 @@ async function setupCalendarPage() {
         }
         if (paid) {
             openDialog(item.name, item.category);
+        } else if (item.type === "goal") {
+            addContributionField(item);
         } else if (item.type === "loan") {
             openDialog(item.name, item.category, "Pay Loan", () => {
                 dialog.close();
@@ -387,6 +398,44 @@ async function setupCalendarPage() {
         } else {
             addBillPaymentFields(item);
         }
+    }
+
+    function addContributionField(item) {
+        const amount = document.createElement("input");
+        amount.type = "number";
+        amount.min = "0.01";
+        amount.max = "999999999999.99";
+        amount.step = "0.01";
+        amount.inputMode = "decimal";
+        amount.required = true;
+        if (item.total) amount.value = (item.total / 100).toFixed(2);
+        addField("contributionAmount", "Amount saved (₱)", amount);
+        const errorText = createTextElement("p", "", "calendar-payment-error");
+        errorText.setAttribute("role", "alert");
+        dialogBody.appendChild(errorText);
+        openDialog(item.name, "Track savings only. Your account balance stays the same.", "Save contribution", async () => {
+            if (saving || !form.reportValidity()) return;
+            saving = true;
+            cancelButton.disabled = closeButton.disabled = true;
+            setButtonLoading(confirmButton, true, "Saving...");
+            try {
+                const auth = await db.auth.getUser();
+                if (auth.data.user?.id !== user.id) throw new Error("Session changed. Sign in again.");
+                const { error } = await db.from("GoalContributions").insert({
+                    GoalID: item.goalId, DueDate: item.key, Amount: amount.valueAsNumber
+                });
+                if (error) throw error;
+                dialog.close();
+                await refreshCalendar();
+            } catch (error) {
+                errorText.textContent = error.code === "23505" ? "Already saved for this date. Refresh your calendar." : error.message;
+                errorText.scrollIntoView({ block: "nearest" });
+            } finally {
+                saving = false;
+                cancelButton.disabled = closeButton.disabled = false;
+                setButtonLoading(confirmButton, false);
+            }
+        });
     }
 
     function addBillPaymentFields(item) {

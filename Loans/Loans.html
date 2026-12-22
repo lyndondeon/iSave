@@ -90,7 +90,7 @@
                         </svg>
                         Monthly Bills
                     </a>
-                    <a href="../GoalsAndPlans/GoalsAndPlans.html" class="nav-link">
+                    <a href="../PlansAndGoals/PlansAndGoals.html" class="nav-link">
                         <svg
                             viewBox="0 0 24 24"
                             fill="none"
@@ -104,7 +104,7 @@
                             <circle cx="12" cy="12" r="5" />
                             <circle cx="12" cy="12" r="1" />
                         </svg>
-                        Goals and Plans
+                        Plans and Goals
                     </a>
                     <a href="../Calendar/Calendar.HTML" class="nav-link">
                         <svg
@@ -201,6 +201,7 @@
                         </div>
                         <div class="loans-intro-actions">
                             <p class="loans-month" id="loanMonthLabel"></p>
+                            <button type="button" class="button button-secondary" id="archiveView" aria-pressed="false">Archive</button>
                             <button type="button" class="button button-primary" id="addLoanButton">
                                 Add Loan
                             </button>
@@ -686,6 +687,7 @@
                         <h2 id="loanPaymentTitle">Pay Loan</h2>
                         <p>Record a payment toward your loan.</p>
                     </div>
+                    <button type="button" class="button button-secondary" id="archiveItem" hidden>Archive</button>
                     <button type="button" class="modal-close" id="closeLoanPayment" aria-label="Close">
                         <svg
                             viewBox="0 0 24 24"
@@ -775,7 +777,7 @@
                             Cancel
                         </button>
                         <button type="submit" class="button button-primary" id="proceedLoanPayment">
-                            Record Payment
+                            Pay Loan
                         </button>
                     </div>
                 </form>
@@ -784,6 +786,7 @@
         <!-- Supabase client and shared functions -->
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <script src="../UniversalJS.js"></script>
+        <script src="../Archive.js"></script>
         <!-- Loans page logic -->
         <script src="LoansJS.js"></script>
     </body>

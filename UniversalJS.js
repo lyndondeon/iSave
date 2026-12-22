@@ -639,6 +639,7 @@ function formatTransactionDate(value, format = transactionDateFormat) {
 // Older entries may have a transaction name but no Type column.
 function getTransactionType(transaction) {
     const type = String(transaction.Type || "").toLowerCase();
+    if (type === "closure") return "closure";
     if (type === "loan proceeds") return "proceeds";
     if (type === "loan registration" || type === "bill registration") return "registration";
     // Legacy registrations recorded an expense but never moved money.
@@ -700,6 +701,7 @@ function transactionDisplayType(transaction) {
 function getTransactionTitle(transaction) {
     const name = String(transaction.Transaction || "");
     const type = transactionDisplayType(transaction);
+    if (type === "closure") return name;
     const loan = transaction.Loan;
     const dueMonth = formatTransactionDate(transaction.BillPayment?.DueDate || transaction.Schedule?.DueDate, transactionMonthFormat);
     if (type === "transfer") {
@@ -739,6 +741,7 @@ function getTransactionTitle(transaction) {
 
 function getTransactionCategory(transaction) {
     const type = transactionDisplayType(transaction);
+    if (type === "closure") return transaction.Category;
     if (type === "transfer") return "Bank Transfer";
     if (type === "proceeds") return "Loan Proceeds";
     if (type === "registration") return isBillRegistration(transaction) ? "Bill Registration" : "Existing Loan";
@@ -761,6 +764,7 @@ function getTransactionPaymentSource(transaction, accounts) {
             (type === "transfer" ? accounts.get(transaction.DestinationBankAccountID) : account);
         return [sender, receiver].filter(Boolean).join(" → ") || "—";
     }
+    if (type === "closure") return transaction.PaymentSource || "No Cash Movement";
     if (type === "registration") return "No cash movement";
     if (isPayroll(transaction)) return transaction.Reciever || account || transaction.PaymentSource || "—";
     if (type === "income" && !isLoanTransaction(transaction)) {
@@ -883,7 +887,7 @@ async function loadLoanData(userId) {
         loadUserRows(
             userId,
             "Loans",
-            "LoanID,Name,Vendor,Category,OriginalAmount,MonthlyAmount,MonthlyRequired,Status," +
+            "LoanID,Name,Vendor,Category,OriginalAmount,MonthlyAmount,MonthlyRequired,Status,ClosedDate,ClosingReason," +
                 "LoanSource,TotalPayable,PreviouslyPaid,MonthsCompleted,DurationMonths,NetProceeds,InterestRate,TotalFees",
             "LoanID"
         ),
@@ -898,7 +902,7 @@ async function loadLoanData(userId) {
 }
 
 function loadMonthlyBills(userId) {
-    return loadUserRows(userId, "MonthlyBills", "BillID,Name,Date,Category,Amount,Vendor,Notes", "BillID");
+    return loadUserRows(userId, "MonthlyBills", "BillID,Name,Date,Category,Amount,Vendor,Notes,Status,ClosedDate,ClosingReason", "BillID");
 }
 
 async function loadMonthlyBillPayments(userId) {
@@ -1882,6 +1886,13 @@ function setupLoanPaymentModal(userId, afterPayment) {
     let payments = [];
     let accounts = [];
     let paymentOperationId = "";
+    let lockedLoanId = null;
+    let request = 0;
+    let paying = false;
+    const archive = document.getElementById("archiveItem");
+    const loanHint = createTextElement("p", "", "field-hint locked-loan-hint");
+    loanHint.hidden = true;
+    loanSelect.after(loanHint);
 
     // For older loans, check for a schedule when the monthly flag is missing.
     function hasMonthlySchedule(loan) {
@@ -1961,7 +1972,10 @@ function setupLoanPaymentModal(userId, afterPayment) {
             const label = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric" }).format(
                 dueDate
             );
-            option.textContent = `${label} – due ${formatDate(schedule.DueDate)} – remaining ${formatPeso(remaining / 100)}${remaining === 0 ? " (Paid)" : ""}`;
+            const due = formatDate(schedule.DueDate);
+            option.textContent = lockedLoanId
+                ? due + (remaining === 0 ? " (Paid)" : "")
+                : `${label} – due ${due} – remaining ${formatPeso(remaining / 100)}${remaining === 0 ? " (Paid)" : ""}`;
             option.disabled = remaining === 0;
             monthSelect.appendChild(option);
         });
@@ -2034,19 +2048,21 @@ function setupLoanPaymentModal(userId, afterPayment) {
     }
 
     // Load the balances and schedules together before enabling payment.
-    async function loadPaymentData() {
+    async function loadPaymentData(current) {
         const [data, banks] = await Promise.all([
             loadLoanData(userId),
             loadUserRows(userId, "BankAccounts", "BankAccountID,Name,Balance", "BankAccountID")
         ]);
+        if (current !== request) return;
         ({ loans, schedules, payments } = data);
         accounts = banks.sort((a, b) => a.Name.localeCompare(b.Name));
         populateAccounts();
-        populateLoans(loanSelect.value);
-        updatePaymentFields();
+
     }
 
     function close() {
+        if (paying) return;
+        request++;
         const focusTarget =
             document.getElementById("addTransactionBtn") ||
             document.getElementById("addLoanButton") ||
@@ -2057,6 +2073,12 @@ function setupLoanPaymentModal(userId, afterPayment) {
     // Start a new payment and preselect any loan supplied by the Loans page.
     async function open(loanId, scheduleId) {
         form.reset();
+        const current = ++request;
+        lockedLoanId = loanId || null;
+        loanSelect.disabled = true;
+        loanHint.hidden = true;
+        loanSelect.replaceChildren();
+        if (archive) archive.hidden = true;
         paymentOperationId = createOperationId();
         todayToggle.checked = true;
         autoToggle.checked = false;
@@ -2066,16 +2088,32 @@ function setupLoanPaymentModal(userId, afterPayment) {
         showDialog(modal);
         submitButton.disabled = true;
         try {
-            await loadPaymentData();
+            await loadPaymentData(current);
+            if (current !== request) return;
             populateLoans(loanId || "");
             const loan = selectedLoan();
+            if (lockedLoanId && (!loan || loan.Status !== "active" || loanRemainingCents(loan, payments) <= 0)) {
+                throw new Error("This loan is no longer active.");
+            }
+            if (lockedLoanId) {
+                loanSelect.replaceChildren(new Option(loan.Vendor, loan.LoanID, true, true));
+                loanSelect.disabled = true;
+                loanHint.textContent = loan.Name;
+                loanHint.hidden = false;
+            }
+            if (archive && lockedLoanId) {
+                archive.hidden = false;
+                archive.onclick = () => requestArchive("loan", loan.LoanID, loan.Name, userId, close, afterPayment);
+            }
             autoToggle.checked = Boolean(loan && hasMonthlySchedule(loan));
             if (loan && hasMonthlySchedule(loan)) populateMonths(loan, scheduleId);
             updatePaymentFields();
             adjustmentInput.value = formatPeso(0);
             submitButton.disabled = false;
-            loanSelect.focus();
+            form.querySelector(".form-body").scrollTop = 0;
+            (lockedLoanId ? accountSelect : loanSelect).focus({ preventScroll: true });
         } catch (error) {
+            if (current !== request) return;
             logError("LOAD LOAN PAYMENT OPTIONS", error);
             close();
             await showMessage(
@@ -2107,12 +2145,13 @@ function setupLoanPaymentModal(userId, afterPayment) {
     monthSelect.addEventListener("change", updatePaymentFields);
     autoToggle.addEventListener("change", updatePaymentFields);
     document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape" && !modal.hidden && !isMessageOpen()) close();
+        if (event.key === "Escape" && !modal.hidden && !isMessageOpen() && !document.querySelector("dialog[open]")) close();
     });
 
     // Validate the payment date, account, loan and payment limits in order.
     form.addEventListener("submit", async function (event) {
         event.preventDefault();
+        if (submitButton.disabled || paying) return;
         const loan = selectedLoan();
         const schedule = loan && hasMonthlySchedule(loan) ? selectedSchedule() : null;
         const account = accounts.find(item => item.BankAccountID === accountSelect.value);
@@ -2143,7 +2182,7 @@ function setupLoanPaymentModal(userId, afterPayment) {
             );
             return;
         }
-        if (!loan || loan.Status !== "active" || loanRemainingCents(loan, payments) <= 0) {
+        if (!loan || (lockedLoanId && loan.LoanID !== lockedLoanId) || loan.Status !== "active" || loanRemainingCents(loan, payments) <= 0) {
             await showFormProblem(
                 {
                     fieldId: "paymentLoanSelect",
@@ -2203,6 +2242,8 @@ function setupLoanPaymentModal(userId, afterPayment) {
         }
 
         // Save the payment, then refresh both the dialog and the page.
+        paying = true;
+        if (archive) archive.disabled = true;
         setButtonLoading(submitButton, true, "Processing...");
         try {
             const { data: authData, error: authError } = await db.auth.getUser();
@@ -2218,11 +2259,11 @@ function setupLoanPaymentModal(userId, afterPayment) {
             });
             if (error) throw error;
 
+            paying = false;
             setButtonLoading(submitButton, false);
             close();
             let refreshed = true;
             try {
-                await loadPaymentData();
                 if (typeof afterPayment === "function") await afterPayment();
             } catch (refreshError) {
                 refreshed = false;
@@ -2243,6 +2284,9 @@ function setupLoanPaymentModal(userId, afterPayment) {
                 "Payment not recorded",
                 error.message || "The payment could not be saved."
             );
+        } finally {
+            paying = false;
+            if (archive) archive.disabled = false;
         }
     });
 

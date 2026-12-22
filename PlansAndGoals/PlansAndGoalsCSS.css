@@ -1,21 +1,4 @@
-/* Goals and Plans shares the Monthly Bills grids, cards and bottom sheet. */
-.progress-fill {
-    width: 0;
-}
-
-.due-schedule-details, .due-loan-name, .loan-card-heading h4 {
-    min-width: 0;
-}
-
-.due-schedule-row, #goalScheduleCaption {
-    overflow-wrap: anywhere;
-}
-
-.due-schedule-row > strong {
-    min-width: 0;
-    text-align: right;
-}
-
+/* Plans and Goals | Add and view form */
 .loan-list-count, .toggle {
     flex-shrink: 0;
 }
@@ -148,19 +131,6 @@
 }
 
 @media (max-width: 720px) {
-    #goalSchedule .due-schedule-row {
-        display: flex;
-        flex-wrap: wrap;
-    }
-
-    #goalSchedule .due-schedule-details {
-        flex: 1 1 100px;
-    }
-
-    #goalSchedule .due-schedule-row > strong {
-        margin-left: auto;
-    }
-
     .goal-date span {
         font-size: 16px;
     }

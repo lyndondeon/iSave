@@ -1252,3 +1252,94 @@ select.input option:disabled {
     padding: 16px 24px 22px;
     border-top: 1px solid var(--border);
 }
+
+/* Record views and per-page archives */
+.loans-intro-actions:has(#archiveView) {
+    flex-wrap: wrap;
+}
+
+.show-archive .loan-summary-grid,
+.show-archive .schedule-panel,
+.show-archive .loans-intro-actions .button-primary,
+.show-archive .loans-month,
+#archiveItem[hidden], .modal-actions .button[hidden], #archiveDialog:not([open]) {
+    display: none;
+}
+
+.loan-card:has(.view-item) {
+    display: flex;
+    flex-direction: column;
+}
+
+.view-item {
+    width: 100%;
+    margin-top: 16px;
+}
+
+.loan-card:has(.view-item) .loan-card-amounts {
+    flex: 1;
+}
+
+.loan-card, .archive-details, #archiveDialog p {
+    overflow-wrap: anywhere;
+}
+
+.archive-details {
+    font-size: 13px;
+}
+
+.archive-details dt {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.archive-details dd {
+    margin: 0;
+    font-weight: 600;
+    white-space: pre-wrap;
+}
+
+#archiveDialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    border: none;
+    color: var(--text);
+}
+
+#archiveDialog::backdrop {
+    background: rgba(20, 35, 25, 0.55);
+    backdrop-filter: blur(3px);
+}
+
+.modal-header:has(#archiveItem) > div {
+    min-width: 0;
+    flex: 1;
+}
+
+#archiveItem {
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+#archiveDialog [role="alert"] {
+    color: var(--danger);
+}
+
+.locked-loan-hint, .due-loan-name, .due-schedule-details small, .loan-type-pill {
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.loan-card-heading .loan-type-pill {
+    max-width: 50%;
+}
+
+#monthlyBillForm .date-label-row, #loanPaymentForm .date-label-row {
+    flex-wrap: wrap;
+}
+
+#archiveDialog .modal-header > div, .transaction-form select.input {
+    min-width: 0;
+}

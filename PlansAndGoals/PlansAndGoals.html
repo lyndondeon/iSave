@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<!-- iSave | Goals and Plans -->
+<!-- iSave | Plans and Goals -->
 <html lang="en" class="app-page">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Goals and Plans | iSave</title>
+        <title>Plans and Goals | iSave</title>
         <!-- Stylesheets in cascade order -->
         <link rel="stylesheet" href="../AppBase.css" />
-        <link rel="stylesheet" href="GoalsAndPlansCSS.css" />
+        <link rel="stylesheet" href="PlansAndGoalsCSS.css" />
         <link rel="stylesheet" href="../UniversalCSS.css" />
         <link rel="stylesheet" href="../UniversalResponsive.css" />
     </head>
@@ -90,7 +90,7 @@
                         </svg>
                         Monthly Bills
                     </a>
-                    <a href="../GoalsAndPlans/GoalsAndPlans.html" class="nav-link active" aria-current="page">
+                    <a href="../PlansAndGoals/PlansAndGoals.html" class="nav-link active" aria-current="page">
                         <svg
                             viewBox="0 0 24 24"
                             fill="none"
@@ -104,7 +104,7 @@
                             <circle cx="12" cy="12" r="5" />
                             <circle cx="12" cy="12" r="1" />
                         </svg>
-                        Goals and Plans
+                        Plans and Goals
                     </a>
                     <a href="../Calendar/Calendar.HTML" class="nav-link">
                         <svg
@@ -182,7 +182,7 @@
                         </svg>
                     </button>
                     <div class="page-title">
-                        <h1>Goals and Plans</h1>
+                        <h1>Plans and Goals</h1>
                         <p>Personal finance manager</p>
                     </div>
                     <div class="topbar-right">
@@ -196,11 +196,12 @@
                     <!-- Savings goals and Add Goal button -->
                     <section class="loans-intro">
                         <div>
-                            <h2>Goals and Plans</h2>
+                            <h2>Plans and Goals</h2>
                             <p>Track your savings goals and upcoming contributions.</p>
                         </div>
                         <div class="loans-intro-actions">
                             <p class="loans-month" id="goalMonthLabel"></p>
+                            <button type="button" class="button button-secondary" id="archiveView" aria-pressed="false">Archive</button>
                             <button type="button" class="button button-primary" id="addGoalButton" disabled>
                                 Add Goal
                             </button>
@@ -208,7 +209,7 @@
                     </section>
 
                     <!-- Savings totals -->
-                    <section class="loan-summary-grid" aria-label="Goals and plans summary">
+                    <section class="loan-summary-grid" aria-label="Plans and goals summary">
                         <article class="loan-metric">
                             <span>Total Saved</span>
                             <strong id="goalTotalSaved">₱0.00</strong>
@@ -231,51 +232,11 @@
                         </article>
                     </section>
 
-                    <!-- Schedule for this month -->
-                    <section class="loan-panel schedule-panel" aria-labelledby="goalScheduleTitle">
-                        <div class="loan-panel-header">
-                            <div>
-                                <h3 id="goalScheduleTitle">Due Dates for the Month</h3>
-                                <p>Monthly savings schedule</p>
-                            </div>
-                            <button
-                                type="button"
-                                class="button button-secondary"
-                                id="toggleGoalSchedule"
-                                aria-expanded="false"
-                            >
-                                View
-                            </button>
-                        </div>
-
-                        <!-- Contribution progress -->
-                        <div class="schedule-progress">
-                            <div class="schedule-progress-values">
-                                <strong id="goalScheduledTotal">0 of 0</strong>
-                                <span>contributions made this month</span>
-                            </div>
-                            <div
-                                class="progress-track"
-                                role="progressbar"
-                                aria-label="Contributions made this month"
-                                aria-valuemin="0"
-                                aria-valuemax="100"
-                                aria-valuenow="0"
-                            >
-                                <div class="progress-fill"></div>
-                            </div>
-                            <p id="goalScheduleCaption">Add goals to see your monthly schedule.</p>
-                        </div>
-
-                        <!-- Due dates for this month -->
-                        <div id="goalSchedule" class="due-schedules" hidden></div>
-                    </section>
-
                     <!-- Goal cards -->
                     <section class="loan-panel" aria-labelledby="goalListTitle">
                         <div class="loan-panel-header">
                             <div>
-                                <h3 id="goalListTitle">List of Goals and Plans</h3>
+                                <h3 id="goalListTitle">List of Plans and Goals</h3>
                                 <p>Your savings goals and next due dates</p>
                             </div>
                             <span class="loan-list-count" id="goalListCount">0 goals</span>
@@ -302,6 +263,7 @@
                         <h2 id="goalTitle">Add Goal</h2>
                         <p>Choose when to save and how your goal ends.</p>
                     </div>
+                    <button type="button" class="button button-secondary" id="archiveItem" hidden>Closed this Goal</button>
                     <button type="button" class="modal-close" id="closeGoalModal" aria-label="Close">
                         <svg
                             viewBox="0 0 24 24"
@@ -438,10 +400,10 @@
                 <path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2" />
             </symbol>
         </svg>
-        <!-- Existing app shell for the sidebar, profile and log out. Goals stay in this browser. -->
-        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
-                onerror="window.supabase = { createClient: () => null }"></script>
+        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <script src="../UniversalJS.js"></script>
-        <script src="GoalsAndPlansJS.js"></script>
+        <script src="../Archive.js"></script>
+        <script src="GoalSchedule.js"></script>
+        <script src="PlansAndGoalsJS.js"></script>
     </body>
 </html>

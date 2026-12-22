@@ -12,6 +12,8 @@ async function setupMonthlyBillsPage() {
     const addButton = document.getElementById("addBillButton");
     const submitButton = form.querySelector('button[type="submit"]');
     let user;
+    let archived = false;
+    let viewing = null;
     let records;
     let payments;
     try {
@@ -53,7 +55,7 @@ async function setupMonthlyBillsPage() {
 
     // --- Bill form settings ---
     function hideModal() {
-        if (!submitButton.disabled) closeDialog(modal, addButton);
+        if (!submitButton.disabled) closeDialog(modal, viewing?.button || addButton);
     }
 
     function updateCategoryInput() {
@@ -118,7 +120,7 @@ async function setupMonthlyBillsPage() {
         if (!bills.length) {
             const empty = createTextElement(
                 "p",
-                "No monthly bills added yet. Add your first bill to get started.",
+                archived ? "No archived bills." : "No monthly bills added yet. Add your first bill to get started.",
                 "loan-empty"
             );
             cards.appendChild(empty);
@@ -147,7 +149,13 @@ async function setupMonthlyBillsPage() {
             );
             const notes = createTextElement("span", bill.notes || "Monthly recurring");
             details.append(dueDate, notes);
-            card.append(heading, vendor, label, amount, details);
+            card.append(heading, vendor);
+            if (archived) {
+                archiveDetails(card, "Due date", bill.firstDue, bill.record.ClosedDate, bill.record.ClosingReason);
+            } else {
+                card.append(label, amount, details);
+            }
+            card.appendChild(viewButton("View Bills", button => openBill(bill, button)));
             cards.appendChild(card);
         });
     }
@@ -175,9 +183,10 @@ async function setupMonthlyBillsPage() {
     }
 
     function renderBills() {
-        const bills = records.map(record => {
+        const bills = records.filter(r => (r.Status === "closed") === archived).map(record => {
             const date = monthlyBillDueDate(record.Date, today) || new Date(record.Date + "T00:00:00");
             return {
+                record,
                 id: record.BillID,
                 name: record.Name,
                 firstDue: record.Date,
@@ -190,18 +199,51 @@ async function setupMonthlyBillsPage() {
             };
         });
         const due = bills.filter(bill => bill.date < nextMonth);
-        renderSummary(bills, due);
+        if (!archived) renderSummary(bills, due);
+        document.getElementById("billListCount").textContent = bills.length + (bills.length === 1 ? " bill" : " bills");
         renderBillCards(bills);
         renderBillSchedule(due);
     }
 
     // --- Open and close the form ---
-    addButton.addEventListener("click", function () {
+    function openBill(bill, button) {
+        viewing = bill ? { bill, button } : null;
         form.reset();
+        form.querySelectorAll("input, select, textarea").forEach(field => field.disabled = false);
+        document.getElementById("monthlyBillTitle").textContent = bill ? "View Bills" : "Monthly Bills";
+        modal.querySelector(".modal-header p").textContent = bill ? "Monthly bill details." : "Add a recurring monthly financial obligation.";
+        submitButton.hidden = Boolean(bill);
+        document.getElementById("cancelBillModal").textContent = bill ? "Close" : "Cancel";
+        const archive = document.getElementById("archiveItem");
+        archive.hidden = !bill || archived;
+        if (bill) {
+            document.getElementById("billName").value = bill.name;
+            document.getElementById("billDate").value = bill.firstDue;
+            categorySelect.value = bill.category;
+            if (!categorySelect.value || bill.category === "Others") {
+                categorySelect.value = "Others";
+                otherCategoryInput.value = bill.category;
+            }
+            fixedAmountToggle.checked = bill.amount !== null;
+            amountInput.value = bill.amount ?? "";
+            document.getElementById("billVendor").value = bill.vendor;
+            document.getElementById("billNotes").value = bill.notes || "";
+            archive.onclick = () => requestArchive("bill", bill.id, bill.name, user.id, hideModal, async () => {
+                records = await loadMonthlyBills(user.id);
+                renderBills();
+            });
+        }
         updateCategoryInput();
         updateAmountMode();
+        if (bill) form.querySelectorAll("input, select, textarea").forEach(field => field.disabled = true);
         showDialog(modal);
-        document.getElementById("billName").focus();
+        form.querySelector(".form-body").scrollTop = 0;
+        document.getElementById(bill ? "closeBillModal" : "billName").focus();
+    }
+    addButton.addEventListener("click", () => openBill());
+    setupArchiveView("Monthly Bills", value => {
+        archived = value;
+        renderBills();
     });
     categorySelect.addEventListener("change", updateCategoryInput);
     fixedAmountToggle.addEventListener("change", updateAmountMode);
@@ -214,7 +256,7 @@ async function setupMonthlyBillsPage() {
     // --- Save a bill. Supabase sets UserID from the authenticated session. ---
     form.addEventListener("submit", async function (event) {
         event.preventDefault();
-        if (submitButton.disabled) return;
+        if (viewing || submitButton.disabled) return;
 
         const bill = {
             Name: getValue("billName"),
@@ -255,7 +297,7 @@ async function setupMonthlyBillsPage() {
     });
 
     document.addEventListener("keydown", event => {
-        if (event.key === "Escape" && !modal.hidden && !isMessageOpen()) hideModal();
+        if (event.key === "Escape" && !modal.hidden && !isMessageOpen() && !document.querySelector("dialog[open]")) hideModal();
     });
 
     renderBills();
