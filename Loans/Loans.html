@@ -186,8 +186,9 @@
                         <p>Personal finance manager</p>
                     </div>
                     <div class="topbar-right">
-                        <span class="system-label">Personal database</span>
-                        <div class="user-avatar" id="userAvatar" aria-hidden="true">U</div>
+                        <span class="system-label" id="userNickname" hidden></span>
+                        <button type="button" class="user-avatar" id="userAvatar" aria-label="User Profile"
+                            aria-haspopup="dialog" disabled>U</button>
                     </div>
                 </header>
 
@@ -784,6 +785,7 @@
         <!-- Supabase client and shared functions -->
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <script src="../UniversalJS.js"></script>
+        <script src="../UserProfile.js"></script>
         <!-- Loans page logic -->
         <script src="LoansJS.js"></script>
     </body>

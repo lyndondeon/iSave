@@ -40,6 +40,12 @@
     font-size: 12px;
 }
 
+.signup-grid input[readonly] {
+    background: var(--background);
+    color: var(--text-secondary);
+    cursor: default;
+}
+
 /* Password field */
 .signup-grid .password-field input {
     padding-right: 65px;

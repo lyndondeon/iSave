@@ -436,7 +436,7 @@ function setupGoalsAndPlans() {
             return;
         }
         storageKey = key;
-        if (user) showUserInfo(user);
+        showUserInfo(user || {});
         refresh();
     }
 

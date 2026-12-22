@@ -8,7 +8,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function validateAccount(account) {
     // Find the first empty field
     for (const fieldId in account) {
-        if (account[fieldId] === "") {
+        if (fieldId !== "age" && account[fieldId] === "") {
             return {
                 fieldId,
                 title: "Missing information",
@@ -17,21 +17,11 @@ function validateAccount(account) {
         }
     }
 
-    const age = Number(account.age);
-
-    if (!Number.isInteger(age) || age <= 0 || age > 120) {
-        return {
-            fieldId: "age",
-            title: "Invalid age",
-            message: "Enter your age as a whole number, like 25."
-        };
-    }
-
-    if (new Date(account.birthday) > new Date()) {
+    if (!Number.isInteger(account.age) || account.age < 1 || account.age > 120) {
         return {
             fieldId: "birthday",
             title: "Invalid birthday",
-            message: "Your birthday can't be a future date."
+            message: "Enter a birthday that makes your age between 1 and 120."
         };
     }
 
@@ -137,11 +127,12 @@ function getSignUpProblem(error) {
 
 // Keep the field order used by validateAccount when it looks for missing values.
 function readAccountForm() {
+    const birthday = getValue("birthday");
     return {
         firstName: getValue("firstName"),
         lastName: getValue("lastName"),
-        age: getValue("age"),
-        birthday: getValue("birthday"),
+        age: profileAge(birthday),
+        birthday,
         company: getValue("company"),
         position: getValue("position"),
         username: getValue("username"),
@@ -158,6 +149,17 @@ function setupCreateAccount() {
     const createAccountButton = document.getElementById("createAccountButton");
 
     if (!form || !createAccountButton) return;
+
+    const birthday = document.getElementById("birthday");
+    const age = document.getElementById("age");
+    function updateAge() {
+        age.value = profileAge(birthday.value);
+    }
+    birthday.max = getTodayDate();
+    birthday.addEventListener("input", updateAge);
+    birthday.addEventListener("change", updateAge);
+    window.addEventListener("pageshow", updateAge);
+    updateAge();
 
     setupPasswordToggle("password", "togglePassword");
     setupPasswordToggle("confirmPassword", "toggleConfirmPassword");
