@@ -9,6 +9,7 @@
         <link rel="stylesheet" href="../AppBase.css" />
         <link rel="stylesheet" href="MonthlyBillsCSS.css" />
         <link rel="stylesheet" href="../UniversalCSS.css" />
+        <link rel="stylesheet" href="../PaymentDialogs.css" />
         <link rel="stylesheet" href="../UniversalResponsive.css" />
     </head>
     <body>
@@ -420,6 +421,8 @@
                             Cancel
                         </button>
                         <button type="submit" class="button button-primary">Save Bill</button>
+                        <button type="button" class="button button-primary" id="payBill" hidden>Pay Bills</button>
+                        <button type="button" class="button button-secondary history-button" id="billHistory" hidden>History</button>
                     </div>
                 </form>
             </div>
@@ -428,6 +431,8 @@
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <script src="../UniversalJS.js"></script>
         <script src="../UserProfile.js"></script>
+        <script src="../PaymentDialog.js"></script>
+        <script src="../PaymentHistory.js"></script>
         <script src="../Archive.js"></script>
         <!-- Monthly Bills page logic -->
         <script src="MonthlyBillsJS.js"></script>

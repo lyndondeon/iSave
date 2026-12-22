@@ -1,24 +1,6 @@
 /* iSave | Calendar */
 
 /* Month controls and summary cards */
-.calendar-content,
-.calendar-dialog {
-    --text-secondary: #687c6d;
-    --paid: #398252;
-    font-variant-numeric: tabular-nums;
-}
-
-.calendar-content svg,
-.calendar-dialog svg {
-    width: 18px;
-    height: 18px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
 .main-content.calendar-content {
     padding-bottom: 22px;
 }
@@ -114,8 +96,7 @@
 }
 
 .calendar-short-title,
-.calendar-content #toggleUpcoming,
-.calendar-dialog [hidden] {
+.calendar-content #toggleUpcoming {
     display: none;
 }
 
@@ -267,28 +248,25 @@
 }
 
 /* Payment labels and legend */
-.calendar-content [data-status="paid"] {
-    --dot: var(--success);
-    --ink: #34744d;
-    --wash: #e6f4e9;
+[data-kind="loan"] {
+    --dot: #8054c7;
+    --selected-dot: #d6baff;
+    --ink: #613b9c;
+    --wash: #f1eaff;
 }
 
-.calendar-content [data-status="today"] {
-    --dot: #d99834;
-    --ink: #965e10;
-    --wash: #fff1d7;
+[data-kind="bill"] {
+    --dot: #cf7517;
+    --selected-dot: #ffca7a;
+    --ink: #8a4a0b;
+    --wash: #fff0d9;
 }
 
-.calendar-content [data-status="upcoming"] {
-    --dot: #5989ba;
-    --ink: #345e88;
-    --wash: #eaf2fa;
-}
-
-.calendar-content [data-status="overdue"] {
-    --dot: #c85549;
-    --ink: #ae4139;
-    --wash: #fce9e6;
+[data-kind="goal"] {
+    --dot: #29815a;
+    --selected-dot: #87edbd;
+    --ink: #216749;
+    --wash: #e3f5ec;
 }
 
 .day-payment,
@@ -325,6 +303,7 @@
 
 .calendar-legend {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 24px;
     min-height: 54px;
@@ -364,7 +343,7 @@
     content: "!";
     width: 10px;
     height: 10px;
-    color: var(--ink);
+    color: var(--danger);
     background: transparent;
     border: 1px solid;
     font-size: 8px;
@@ -391,85 +370,6 @@
     font-weight: 700;
 }
 
-.calendar-row {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 0 20px;
-    position: relative;
-    min-height: 64px;
-    background: var(--surface);
-    border: 0;
-    font-size: 14px;
-    text-align: left;
-}
-
-.calendar-row + .calendar-row::before {
-    content: "";
-    position: absolute;
-    inset: 0 20px auto;
-    border-top: 1px solid var(--border);
-}
-
-.calendar-selected .calendar-row {
-    min-height: 68px;
-}
-
-.calendar-row svg,
-.calendar-date-badge {
-    width: 38px;
-    height: 38px;
-    flex-shrink: 0;
-    border-radius: 10px;
-    background: var(--brand-tint);
-    color: var(--primary-dark);
-}
-
-.calendar-row svg {
-    padding: 9px;
-}
-
-.calendar-date-badge {
-    display: grid;
-    align-content: center;
-    text-align: center;
-    font-size: 15px;
-    font-weight: 800;
-    line-height: 1.2;
-    background: #f3f7f3;
-}
-
-.calendar-date-badge small {
-    font-size: 10px;
-    text-transform: uppercase;
-    color: var(--text-secondary);
-}
-
-.calendar-row-label {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.calendar-row-label small,
-.calendar-row .variable {
-    display: block;
-    color: var(--text-secondary);
-    font-size: 12px;
-    font-weight: 500;
-}
-
-.calendar-day-total,
-.calendar-detail {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    font-size: 14px;
-    padding: 15px 20px;
-}
-
 .calendar-day-total {
     color: var(--brand-dark);
     background: var(--brand-tint);
@@ -488,63 +388,4 @@
     text-align: center;
     padding: 30px 16px;
     font-size: 13px;
-}
-
-/* Payment and summary dialogs */
-.transaction-modal.calendar-dialog {
-    margin: auto;
-    width: calc(100% - 40px);
-    max-width: 460px;
-    border: 0;
-    color: var(--text);
-}
-
-.calendar-dialog:not([open]) {
-    display: none;
-}
-
-.calendar-dialog::backdrop {
-    background: rgba(20, 35, 25, .55);
-    backdrop-filter: blur(3px);
-}
-
-.calendar-dialog .form-body {
-    display: block;
-    padding: 10px 24px 20px;
-}
-
-.calendar-dialog .form-group {
-    margin-top: 12px;
-}
-
-.calendar-dialog .calendar-detail {
-    padding-inline: 0;
-    border-bottom: 1px solid var(--border);
-}
-
-.calendar-dialog .modal-header > div,
-.calendar-dialog .calendar-detail strong,
-.calendar-row > strong {
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.calendar-dialog .calendar-detail strong,
-.calendar-row > strong {
-    text-align: right;
-    max-width: 55%;
-}
-
-.calendar-payment-error:not(:empty) {
-    margin-top: 12px;
-    color: var(--danger);
-    font-size: 14px;
-}
-
-.calendar-dialog .calendar-row {
-    padding-inline: 0;
-}
-
-.calendar-dialog .calendar-row + .calendar-row::before {
-    inset-inline: 0;
 }

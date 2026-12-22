@@ -9,6 +9,7 @@
         <link rel="stylesheet" href="../AppBase.css" />
         <link rel="stylesheet" href="PlansAndGoalsCSS.css" />
         <link rel="stylesheet" href="../UniversalCSS.css" />
+        <link rel="stylesheet" href="../PaymentDialogs.css" />
         <link rel="stylesheet" href="../UniversalResponsive.css" />
     </head>
     <body>
@@ -264,7 +265,7 @@
                         <h2 id="goalTitle">Add Goal</h2>
                         <p>Choose when to save and how your goal ends.</p>
                     </div>
-                    <button type="button" class="button button-secondary" id="archiveItem" hidden>Closed this Goal</button>
+                    <button type="button" class="button button-secondary" id="archiveItem" hidden>Archive</button>
                     <button type="button" class="modal-close" id="closeGoalModal" aria-label="Close">
                         <svg
                             viewBox="0 0 24 24"
@@ -391,6 +392,8 @@
                     <div class="modal-actions">
                         <button type="button" class="button button-secondary" id="cancelGoalModal">Cancel</button>
                         <button type="submit" class="button button-primary">Save Goal</button>
+                        <button type="button" class="button button-primary" id="payGoal" hidden>Pay Goal</button>
+                        <button type="button" class="button button-secondary history-button" id="goalHistory" hidden>History</button>
                     </div>
                 </form>
             </div>
@@ -404,6 +407,8 @@
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <script src="../UniversalJS.js"></script>
         <script src="../UserProfile.js"></script>
+        <script src="../PaymentDialog.js"></script>
+        <script src="../PaymentHistory.js"></script>
         <script src="../Archive.js"></script>
         <script src="GoalSchedule.js"></script>
         <script src="PlansAndGoalsJS.js"></script>

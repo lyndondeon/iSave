@@ -7,6 +7,7 @@
         <title>Calendar | iSave</title>
         <!-- Stylesheets in cascade order -->
         <link rel="stylesheet" href="../AppBase.css" />
+        <link rel="stylesheet" href="../PaymentDialogs.css" />
         <link rel="stylesheet" href="Calendar.CSS" />
         <link rel="stylesheet" href="../UniversalCSS.css" />
         <link rel="stylesheet" href="../UniversalResponsive.css" />
@@ -311,10 +312,9 @@
                                 </div>
                                 <div class="calendar-days" id="calendarDays" aria-labelledby="calendarMonth"></div>
                                 <div class="calendar-legend">
-                                    <span data-status="paid">Paid</span>
-                                    <span data-status="today">Due today</span>
-                                    <span data-status="upcoming">Upcoming</span>
-                                    <span data-status="overdue">Overdue</span>
+                                    <span data-kind="loan">Loans</span>
+                                    <span data-kind="bill">Monthly Bills</span>
+                                    <span data-kind="goal">Plans and Goals</span>
                                 </div>
                             </div>
                             <div id="calendarList" hidden></div>
@@ -362,28 +362,6 @@
                 </footer>
             </div>
         </div>
-
-        <!-- Calendar details and bill payments -->
-        <dialog class="transaction-modal calendar-dialog" id="calendarDialog" aria-labelledby="dialogTitle">
-            <div class="modal-header">
-                <div>
-                    <h2 id="dialogTitle"></h2>
-                    <p id="dialogCaption"></p>
-                </div>
-                <button type="button" class="modal-close" id="closeCalendarDialog" aria-label="Close">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M18 6 6 18M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
-            <form class="transaction-form" id="calendarForm">
-                <div class="form-body" id="dialogBody"></div>
-                <div class="modal-actions">
-                    <button type="button" class="button button-secondary" id="cancelCalendarDialog">Close</button>
-                    <button type="submit" class="button button-primary" id="confirmCalendarDialog"></button>
-                </div>
-            </form>
-        </dialog>
 
         <!-- Record a loan payment -->
         <div class="modal-overlay" id="loanPaymentModal" hidden>
@@ -493,6 +471,7 @@
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <script src="../UniversalJS.js"></script>
         <script src="../UserProfile.js"></script>
+        <script src="../PaymentDialog.js"></script>
         <script src="../PlansAndGoals/GoalSchedule.js"></script>
         <script src="Calendar.JS"></script>
     </body>

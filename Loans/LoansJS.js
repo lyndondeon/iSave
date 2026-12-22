@@ -534,6 +534,7 @@ async function setupLoansPage() {
             const last = payments.filter(p => p.LoanID === loan.LoanID).map(p => p.PaymentDate).sort().pop();
             archiveDetails(card, "Loan date", loan.DateOfLoan, loan.ClosedDate || (remainingCents === 0 ? last : null),
                 loan.ClosingReason || (remainingCents === 0 ? "Complete" : null));
+            card.appendChild(viewButton("History", () => openPaymentHistory(user.id, "loan", loan, schedules)));
         }
         return card;
     }

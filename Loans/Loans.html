@@ -9,6 +9,7 @@
         <link rel="stylesheet" href="../AppBase.css" />
         <link rel="stylesheet" href="LoansCSS.css" />
         <link rel="stylesheet" href="../UniversalCSS.css" />
+        <link rel="stylesheet" href="../PaymentDialogs.css" />
         <link rel="stylesheet" href="../UniversalResponsive.css" />
     </head>
     <body>
@@ -774,12 +775,10 @@
                         </div>
                     </div>
                     <div class="modal-actions">
-                        <button type="button" class="button button-secondary" id="cancelLoanPayment">
-                            Cancel
-                        </button>
                         <button type="submit" class="button button-primary" id="proceedLoanPayment">
                             Pay Loan
                         </button>
+                        <button type="button" class="button button-secondary history-button" id="loanHistory">History</button>
                     </div>
                 </form>
             </div>
@@ -788,6 +787,7 @@
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <script src="../UniversalJS.js"></script>
         <script src="../UserProfile.js"></script>
+        <script src="../PaymentHistory.js"></script>
         <script src="../Archive.js"></script>
         <!-- Loans page logic -->
         <script src="LoansJS.js"></script>

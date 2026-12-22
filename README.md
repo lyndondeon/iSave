@@ -3,7 +3,7 @@
 
 For v1.2.0, apply [Plans and archives](supabase/migrations/20261221164630_plans_and_archives.sql) after the expense update if it is missing from the migration history. The migration keeps existing loan statuses and does not generate historical closing transactions.
 
-Each page has its own Archive view. The Calendar records goal contributions without debiting an account. A goal closes when savings reach its target or when Plans and Goals or Calendar next loads after its final day in Manila. Users can import their own locally saved drafts when opening Plans and Goals in the original browser. Preview examples are excluded.
+Each page has its own Archive view. Calendar cash contributions only update goal progress. Bank and e-wallet contributions debit the selected account and appear in history as Goal Contribution, separate from expenses. A goal closes when savings reach its target or when Plans and Goals or Calendar next loads after its final day in Manila. Only submitting the Add Goal form creates a new goal. The page ignores local preview drafts.
 
 For a new setup, run [Supabase queries.sql](Database/Supabase%20queries.sql) first, then [loan_category_fix.sql](Database/loan_category_fix.sql). Once the monthly bills schema is in place, apply [monthly_bill_payments.sql](Database/monthly_bill_payments.sql) and the [versioned migrations](supabase/migrations) in chronological order.
 

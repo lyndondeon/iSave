@@ -1,0 +1,219 @@
+/* Payment and history dialogs */
+.calendar-content,
+.calendar-dialog {
+    --text-secondary: #687c6d;
+    --paid: #398252;
+    font-variant-numeric: tabular-nums;
+}
+
+.calendar-content svg,
+.calendar-dialog svg,
+.payment-history svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.calendar-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 20px;
+    position: relative;
+    min-height: 64px;
+    background: var(--surface);
+    border: 0;
+    font-size: 14px;
+    text-align: left;
+}
+
+.calendar-row + .calendar-row::before {
+    content: "";
+    position: absolute;
+    inset: 0 20px auto;
+    border-top: 1px solid var(--border);
+}
+
+.calendar-selected .calendar-row {
+    min-height: 68px;
+}
+
+.calendar-row svg,
+.calendar-date-badge {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background: var(--wash);
+    color: var(--ink);
+}
+
+.calendar-row svg {
+    padding: 9px;
+}
+
+.calendar-date-badge {
+    display: grid;
+    align-content: center;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.calendar-date-badge small {
+    font-size: 10px;
+    text-transform: uppercase;
+    color: inherit;
+}
+
+.calendar-row-label {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.calendar-row-label small,
+.calendar-row .variable {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.calendar-day-total,
+.calendar-detail {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 14px;
+    padding: 15px 20px;
+}
+
+/* Payment and summary dialogs */
+.calendar-dialog [hidden] {
+    display: none;
+}
+
+.transaction-modal.payment-history,
+.transaction-modal.calendar-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: calc(100% - 40px);
+    border: 0;
+    color: var(--text);
+}
+
+.transaction-modal.calendar-dialog {
+    max-width: 460px;
+}
+
+.payment-history:not([open]),
+.calendar-dialog:not([open]) {
+    display: none;
+}
+
+.payment-history::backdrop,
+.calendar-dialog::backdrop {
+    background: rgba(20, 35, 25, .55);
+    backdrop-filter: blur(3px);
+}
+
+.calendar-dialog .form-body {
+    display: block;
+    padding: 10px 24px 20px;
+}
+
+.calendar-dialog .form-group {
+    margin-top: 12px;
+}
+
+.calendar-dialog .goal-payment-source {
+    margin-top: 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.calendar-dialog .calendar-detail {
+    padding-inline: 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.calendar-dialog .modal-header > div,
+.calendar-dialog .calendar-detail strong,
+.calendar-row > strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.calendar-dialog .calendar-detail strong,
+.calendar-row > strong {
+    text-align: right;
+    max-width: 55%;
+}
+
+.calendar-payment-error:not(:empty) {
+    margin-top: 12px;
+    color: var(--danger);
+    font-size: 14px;
+}
+
+.calendar-dialog .calendar-row {
+    padding-inline: 0;
+}
+
+.calendar-dialog .calendar-row + .calendar-row::before {
+    inset-inline: 0;
+}
+
+#goalAmountDue {
+    min-width: 0;
+    max-width: 55%;
+    text-align: right;
+}
+
+.modal-actions:has(.history-button:not([hidden])) {
+    justify-content: space-between;
+}
+
+.payment-history .modal-header > div,
+.payment-history .calendar-row,
+.payment-history .input {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.payment-history .calendar-row {
+    padding-inline: 0;
+}
+
+.payment-history .calendar-row + .calendar-row::before {
+    inset-inline: 0;
+}
+
+.payment-history .calendar-row:hover {
+    background: var(--background);
+}
+
+.payment-history .input:disabled {
+    opacity: 1;
+    color: var(--text);
+    cursor: default;
+}
+
+.payment-history .history-list {
+    display: block;
+    padding-block: 10px 20px;
+}
+
+.payment-history .history-list p {
+    padding-block: 14px;
+    color: var(--text-secondary);
+}

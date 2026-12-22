@@ -58,13 +58,14 @@ async function loadGoals(userId) {
     if (error) throw error;
     const [goals, entries] = await Promise.all([
         loadUserRows(userId, "Goals", "*", "GoalID"),
-        loadUserRows(userId, "GoalContributions", "ContributionID,GoalID,DueDate,SavedDate,Amount", "ContributionID")
+        loadUserRows(userId, "GoalContributions", "ContributionID,GoalID,DueDate,SavedDate,Amount,PaymentSource,AccountName", "ContributionID")
     ]);
     const byGoal = new Map();
     for (const payment of entries) {
         if (!byGoal.has(payment.GoalID)) byGoal.set(payment.GoalID, {});
         byGoal.get(payment.GoalID)[payment.DueDate] = {
-            cents: toCents(payment.Amount), date: payment.SavedDate
+            cents: toCents(payment.Amount), date: payment.SavedDate,
+            source: payment.PaymentSource, accountName: payment.AccountName
         };
     }
     return goals.map(row => ({
@@ -72,8 +73,23 @@ async function loadGoals(userId) {
         frequency: row.Frequency, start: row.StartDate, end: row.EndDate,
         target: row.TargetAmount === null ? null : toCents(row.TargetAmount), auto: row.AutoCalculate,
         closed: row.Status === "closed", closedDate: row.ClosedDate, reason: row.ClosingReason,
-        contributions: byGoal.get(row.GoalID) || {}, draftKey: row.DraftKey
+        contributions: byGoal.get(row.GoalID) || {}
     }));
+}
+
+function goalInstallment(goal, index) {
+    const key = goalDueDate(goal, index);
+    if (!key || (goal.end && key > goal.end)) return null;
+    const saved = goal.contributions[key];
+    if (goal.closed && !saved) return null;
+    // A saved amount is the full amount only for variable installments.
+    const total = goalEstimateCents(goal, index) ?? saved?.cents ?? null;
+    return {
+        type: "goal", goalId: goal.id, name: goal.name, category: "Goal · " + goal.category,
+        key, date: new Date(key + "T00:00:00"), total, closed: goal.closed,
+        paid: saved?.cents || 0, paymentDate: saved?.date,
+        paymentSource: saved?.source, accountName: saved?.accountName
+    };
 }
 
 function goalDues(goal, from, through) {
@@ -82,14 +98,20 @@ function goalDues(goal, from, through) {
     const count = goalDueCount(goal, through);
     const rows = [];
     for (let i = goalDueCount(goal, localDateKey(previous)); i < count; i++) {
-        const key = goalDueDate(goal, i);
-        const saved = goal.contributions[key];
-        if (goal.closed && !saved) continue;
-        rows.push({
-            type: "goal", goalId: goal.id, name: goal.name, category: "Goal · " + goal.category,
-            key, date: new Date(key + "T00:00:00"), total: saved?.cents ?? goalEstimateCents(goal, i),
-            paid: saved?.cents || 0, paymentDate: saved?.date
-        });
+        const due = goalInstallment(goal, i);
+        if (due && (due.total !== 0 || due.paid)) rows.push(due);
     }
     return rows;
+}
+
+// The card and Pay Goal use the same occurrence. Keep the current installment
+// available after its due day, then advance past any prepaid installments.
+function currentGoalDue(goal, today) {
+    if (goal.closed) return null;
+    let index = Math.max(0, goalDueCount(goal, today) - 1);
+    let due = goalInstallment(goal, index);
+    while (due && due.total !== null && due.paid >= due.total) {
+        due = goalInstallment(goal, ++index);
+    }
+    return due;
 }

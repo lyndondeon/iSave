@@ -644,6 +644,7 @@ function formatTransactionDate(value, format = transactionDateFormat) {
 function getTransactionType(transaction) {
     const type = String(transaction.Type || "").toLowerCase();
     if (type === "closure") return "closure";
+    if (type === "goal contribution") return "savings";
     if (type === "loan proceeds") return "proceeds";
     if (type === "loan registration" || type === "bill registration") return "registration";
     // Legacy registrations recorded an expense but never moved money.
@@ -705,7 +706,7 @@ function transactionDisplayType(transaction) {
 function getTransactionTitle(transaction) {
     const name = String(transaction.Transaction || "");
     const type = transactionDisplayType(transaction);
-    if (type === "closure") return name;
+    if (type === "closure" || type === "savings") return name;
     const loan = transaction.Loan;
     const dueMonth = formatTransactionDate(transaction.BillPayment?.DueDate || transaction.Schedule?.DueDate, transactionMonthFormat);
     if (type === "transfer") {
@@ -745,7 +746,7 @@ function getTransactionTitle(transaction) {
 
 function getTransactionCategory(transaction) {
     const type = transactionDisplayType(transaction);
-    if (type === "closure") return transaction.Category;
+    if (type === "closure" || type === "savings") return transaction.Category;
     if (type === "transfer") return "Bank Transfer";
     if (type === "proceeds") return "Loan Proceeds";
     if (type === "registration") return isBillRegistration(transaction) ? "Bill Registration" : "Existing Loan";
@@ -783,7 +784,7 @@ function isBillRegistration(transaction) {
 
 function formatTransactionAmount(transaction) {
     const type = transactionDisplayType(transaction);
-    const prefix = { income: "+", proceeds: "+", expenses: "−", transfer: "⇄ " };
+    const prefix = { income: "+", proceeds: "+", expenses: "−", savings: "−", transfer: "⇄ " };
     const amount = formatPeso(Math.abs(Number(transaction.Amount) || 0));
     if (isBillRegistration(transaction)) return Number(transaction.Amount) > 0 ? amount + "/month" : "Variable";
     return (prefix[type] || "") + amount;
@@ -876,15 +877,13 @@ function getWeekStart(dateKey) {
 }
 
 // Calendar and Monthly Bills | Read the signed-in user's rows in a stable order.
-async function loadUserRows(userId, table, columns, primaryKey) {
+async function loadUserRows(userId, table, columns, primaryKey, filterColumn, filterValue) {
     const rows = [];
     const pageSize = 500;
     while (true) {
-        const { data, error, count } = await db
-            .from(table)
-            .select(columns, { count: "exact" })
-            .eq("UserID", userId)
-            .order(primaryKey)
+        let query = db.from(table).select(columns, { count: "exact" }).eq("UserID", userId);
+        if (filterColumn) query = query.eq(filterColumn, filterValue);
+        const { data, error, count } = await query.order(primaryKey)
             .range(rows.length, rows.length + pageSize - 1);
         if (error) throw error;
         rows.push(...data);
@@ -903,7 +902,7 @@ async function loadLoanData(userId) {
             "LoanID"
         ),
         loadUserRows(userId, "LoanPaymentSchedules", "ScheduleID,LoanID,PeriodNumber,DueDate,AmountDue", "ScheduleID"),
-        loadUserRows(userId, "LoanPayments", "PaymentID,LoanID,ScheduleID,Amount", "PaymentID")
+        loadUserRows(userId, "LoanPayments", "PaymentID,LoanID,ScheduleID,Amount,PaymentDate", "PaymentID")
     ]);
     const completed = new Map(loans.map(loan => [loan.LoanID, loan.MonthsCompleted || 0]));
     for (const schedule of schedules) {
@@ -1890,6 +1889,7 @@ function setupLoanPaymentModal(userId, afterPayment) {
     let request = 0;
     let paying = false;
     const archive = document.getElementById("archiveItem");
+    const historyButton = document.getElementById("loanHistory");
     const loanHint = createTextElement("p", "", "field-hint locked-loan-hint");
     loanHint.hidden = true;
     loanSelect.after(loanHint);
@@ -2079,6 +2079,7 @@ function setupLoanPaymentModal(userId, afterPayment) {
         loanHint.hidden = true;
         loanSelect.replaceChildren();
         if (archive) archive.hidden = true;
+        if (historyButton) historyButton.disabled = true;
         paymentOperationId = createOperationId();
         todayToggle.checked = true;
         autoToggle.checked = false;
@@ -2100,6 +2101,12 @@ function setupLoanPaymentModal(userId, afterPayment) {
                 loanSelect.disabled = true;
                 loanHint.textContent = loan.Name;
                 loanHint.hidden = false;
+            }
+            if (historyButton && lockedLoanId) {
+                historyButton.disabled = false;
+                historyButton.onclick = () => {
+                    if (!paying) openPaymentHistory(userId, "loan", loan, schedules);
+                };
             }
             if (archive && lockedLoanId) {
                 archive.hidden = false;
@@ -2126,7 +2133,7 @@ function setupLoanPaymentModal(userId, afterPayment) {
 
     // Payment form controls
     document.getElementById("closeLoanPayment").addEventListener("click", close);
-    document.getElementById("cancelLoanPayment").addEventListener("click", close);
+    document.getElementById("cancelLoanPayment")?.addEventListener("click", close);
     todayToggle.addEventListener("change", updatePaymentDate);
     loanSelect.addEventListener("change", function () {
         const loan = selectedLoan();

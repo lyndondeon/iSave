@@ -205,6 +205,19 @@ async function setupMonthlyBillsPage() {
         renderBillSchedule(due);
     }
 
+    const pay = document.getElementById("payBill");
+    const historyButton = document.getElementById("billHistory");
+    const paymentDialog = setupPaymentDialog(user.id, async () => {
+        hideModal();
+        try {
+            payments = await loadMonthlyBillPayments(user.id);
+            renderBills();
+        } catch (error) {
+            logError("REFRESH BILL PAYMENTS", error);
+            cards.textContent = "Unable to refresh your payments. Reload this page.";
+        }
+    });
+
     // --- Open and close the form ---
     function openBill(bill, button) {
         viewing = bill ? { bill, button } : null;
@@ -213,10 +226,16 @@ async function setupMonthlyBillsPage() {
         document.getElementById("monthlyBillTitle").textContent = bill ? "View Bills" : "Monthly Bills";
         modal.querySelector(".modal-header p").textContent = bill ? "Monthly bill details." : "Add a recurring monthly financial obligation.";
         submitButton.hidden = Boolean(bill);
-        document.getElementById("cancelBillModal").textContent = bill ? "Close" : "Cancel";
+        document.getElementById("cancelBillModal").hidden = Boolean(bill);
+        historyButton.hidden = !bill;
+        pay.hidden = !bill || archived;
+        pay.onclick = null;
         const archive = document.getElementById("archiveItem");
         archive.hidden = !bill || archived;
         if (bill) {
+            historyButton.onclick = () => openPaymentHistory(user.id, "bill", bill.record);
+            pay.disabled = Boolean(bill.payment);
+            pay.onclick = () => paymentDialog.openFromView(billDue(bill.record, bill.date, bill.payment), pay);
             document.getElementById("billName").value = bill.name;
             document.getElementById("billDate").value = bill.firstDue;
             categorySelect.value = bill.category;

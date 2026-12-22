@@ -17,7 +17,7 @@ function goalFrequencyText(goal) {
     }
 }
 
-function goalCard(goal, saved, next, done) {
+function goalCard(goal, saved, due, done) {
     const card = document.createElement("article");
     card.className = "loan-card";
     const heading = document.createElement("div");
@@ -28,10 +28,10 @@ function goalCard(goal, saved, next, done) {
     const label = goal.target ? "Saved toward " + formatPeso(goal.target / 100) : "Total saved";
     const details = document.createElement("div");
     details.className = "loan-card-amounts";
-    const estimate = goalEstimateCents(goal);
+    const estimate = due?.total ?? goalEstimateCents(goal);
     const note = done ? "" : estimate !== null ? formatPeso(estimate / 100) + " / " + interval.unit
         : goal.end ? "Ends " + formatDate(goal.end) : "No end date";
-    const status = done ? "Closed" : next ? "Due " + formatDate(next) : "No further dues";
+    const status = done ? "Closed" : due ? "Due " + formatDate(due.key) : "No further dues";
     details.append(createTextElement("span", status), createTextElement("span", note));
     card.append(
         heading, createTextElement("p", frequency, "loan-vendor"),
@@ -54,15 +54,11 @@ function renderGoals(goals, archived, openGoal) {
     const saved = goals.flatMap(goal => Object.values(goal.contributions));
     const monthly = saved.filter(item => item.date.startsWith(monthKey));
     const total = items => items.reduce((sum, item) => sum + item.cents, 0);
-    const upcoming = active.flatMap(goal => goalDues(goal, todayKey, localDateKey(until))).filter(due => !due.paid);
+    const upcoming = active.flatMap(goal => goalDues(goal, todayKey, localDateKey(until)))
+        .filter(due => due.total === null || due.paid < due.total);
     cards.replaceChildren();
     for (const goal of visible) {
-        const previous = new Date(today);
-        previous.setDate(previous.getDate() - 1);
-        let index = goalDueCount(goal, localDateKey(previous));
-        let next = goalDueDate(goal, index);
-        while (next && goal.contributions[next]) next = goalDueDate(goal, ++index);
-        if (goal.end && next > goal.end) next = "";
+        const next = currentGoalDue(goal, todayKey);
         const card = goalCard(goal, total(Object.values(goal.contributions)), next, goal.closed);
         if (goal.closed) archiveDetails(card, "Start date", goal.start, goal.closedDate, goal.reason);
         card.appendChild(viewButton("View Goal", button => openGoal(goal, button)));
@@ -231,6 +227,12 @@ function setupGoalForm(userId, refresh) {
     let saving = false;
     const submit = form.querySelector("[type=submit]");
     const archive = byId("archiveItem");
+    const pay = byId("payGoal");
+    const historyButton = byId("goalHistory");
+    const paymentDialog = setupPaymentDialog(userId, () => {
+        hide();
+        return refresh();
+    });
     function hide() {
         if (saving) return;
         document.querySelector(".app").inert = false;
@@ -246,9 +248,16 @@ function setupGoalForm(userId, refresh) {
         byId("goalTitle").textContent = goal ? "View Goal" : "Add Goal";
         modal.querySelector(".modal-header p").textContent = goal ? "Savings plan details." : "Choose when to save and how your goal ends.";
         submit.hidden = Boolean(goal);
-        byId("cancelGoalModal").textContent = goal ? "Close" : "Cancel";
+        byId("cancelGoalModal").hidden = Boolean(goal);
+        historyButton.hidden = !goal;
+        pay.hidden = !goal || goal.closed;
+        pay.onclick = null;
         archive.hidden = !goal || goal.closed;
         if (goal) {
+            historyButton.onclick = () => openPaymentHistory(userId, "goal", goal);
+            const due = currentGoalDue(goal, getTodayDate());
+            pay.disabled = !due;
+            pay.onclick = () => paymentDialog.openFromView(due, pay);
             name.value = goal.name;
             byId("goalCategory").value = goal.category;
             frequency.value = goal.frequency;
@@ -279,7 +288,7 @@ function setupGoalForm(userId, refresh) {
         if (event.target === modal) hide();
     });
     document.addEventListener("keydown", event => {
-        if (event.key === "Escape" && !modal.hidden && !isMessageOpen() && !byId("archiveDialog")) hide();
+        if (event.key === "Escape" && !modal.hidden && !isMessageOpen() && !document.querySelector("dialog[open]")) hide();
     });
 
     form.addEventListener("submit", async event => {
@@ -345,20 +354,6 @@ async function setupPlansAndGoals() {
         if (event.persisted) window.location.reload();
     });
     await refresh();
-
-    // Offer only drafts from this account. Keep the local copy and prevent duplicate imports.
-    try {
-        const drafts = JSON.parse(localStorage.getItem("iSave.goals.v1." + user.id) || "[]");
-        const pending = drafts.map((goal, i) => ({ ...goalRow(goal), DraftKey: "v1-" + i }))
-            .filter(row => !goals.some(goal => goal.draftKey === row.DraftKey));
-        if (!pending.length || !window.confirm("Import " + pending.length + " locally saved goal(s) to this account?")) return;
-        if (!(await confirmTransactionSession(user.id))) return;
-        const result = await db.from("Goals").insert(pending);
-        if (result.error) throw result.error;
-        await refresh();
-    } catch {
-        await showMessage("warning", "Local goals", "Local drafts could not be imported. Your original browser copy is unchanged.");
-    }
 }
 
 document.addEventListener("DOMContentLoaded", setupPlansAndGoals);

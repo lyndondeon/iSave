@@ -168,7 +168,7 @@ async function setupTransactionsPage() {
             const rows = getFilteredTransactions();
             // Keep the first six columns in table order and export amounts as numbers.
             const columns = TRANSACTION_COLUMNS.filter(column => column.value);
-            const exportTypes = { proceeds: "Loan Proceeds", registration: "Loan Registration" };
+            const exportTypes = { proceeds: "Loan Proceeds", registration: "Loan Registration", savings: "Goal Contribution" };
             const csvRows = [
                 [...columns.map(column => column.label), "Type", "Sender", "Receiver", "Purpose"],
                 ...rows.map(item => [

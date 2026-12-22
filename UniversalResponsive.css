@@ -956,11 +956,7 @@
     }
 
     .calendar-day[aria-pressed="true"] .day-payment {
-        background: var(--wash);
-    }
-
-    .calendar-day[aria-pressed="true"] [data-status="today"] {
-        background: #ffce77;
+        background: var(--selected-dot);
     }
 
     .day-more {
@@ -1018,6 +1014,7 @@
         border-bottom: none;
     }
 
+    .transaction-modal.payment-history,
     .transaction-modal.calendar-dialog {
         width: 100%;
         max-width: none;
