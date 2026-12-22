@@ -639,6 +639,34 @@
         flex: 1;
     }
 
+    /* User Profile */
+    .profile-modal .form-body {
+        grid-template-columns: 1fr;
+        gap: 14px;
+        padding-block: 18px;
+    }
+
+    .profile-modal .form-group {
+        grid-column: 1 / -1;
+    }
+
+    .profile-tabs {
+        margin: 14px 16px 0;
+    }
+
+    .profile-tabs button {
+        gap: 5px;
+        font-size: clamp(12px, 3.25vw, 13px);
+    }
+
+    .profile-tabs .tab-suffix {
+        display: none;
+    }
+
+    .profile-edit {
+        padding: 9px 12px;
+    }
+
     /* 16px stops iPhones from zooming in when typing */
     .input {
         font-size: 16px;
@@ -647,6 +675,10 @@
 
 /* Small phones (400px and below) */
 @media (max-width: 400px) {
+    .profile-modal .modal-header p {
+        font-size: 12px;
+    }
+
     .page-title p {
         display: none;
     }

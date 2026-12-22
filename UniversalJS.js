@@ -357,7 +357,7 @@ const traditionalBanks = {
     ]
 };
 
-function setupSearchableDropdown(input, groups) {
+function setupSearchableDropdown(input, groups, { maxHeight = 240, showSelection = false } = {}) {
     const modal = input.closest(".transaction-modal");
     const formBody = input.closest(".form-body");
     const list = document.createElement("div");
@@ -399,10 +399,10 @@ function setupSearchableDropdown(input, groups) {
         const height = window.visualViewport?.height || window.innerHeight;
         const below = top + height - field.bottom - 12;
         const above = field.top - top - 12;
-        const openAbove = below < 240 && above > below;
+        const openAbove = below < maxHeight && above > below;
         list.style.width = `${field.width}px`;
         list.style.left = `${field.left - dialog.left}px`;
-        list.style.maxHeight = `${Math.min(240, openAbove ? above : below)}px`;
+        list.style.maxHeight = `${Math.min(maxHeight, openAbove ? above : below)}px`;
         list.style.top = openAbove ? "auto" : `${field.bottom - dialog.top + 4}px`;
         list.style.bottom = openAbove ? `${dialog.bottom - field.top + 4}px` : "auto";
     }
@@ -415,6 +415,7 @@ function setupSearchableDropdown(input, groups) {
     }
 
     function showOptions(query = "") {
+        if (input.readOnly) return;
         const search = query.trim().toLowerCase();
         list.replaceChildren();
         options = [];
@@ -434,7 +435,9 @@ function setupSearchableDropdown(input, groups) {
                 const option = createTextElement("div", item, "dropdown-option");
                 option.id = `${list.id}-${options.length}`;
                 option.setAttribute("role", "option");
-                option.setAttribute("aria-selected", "false");
+                const selected = showSelection && !search && item === input.value;
+                option.setAttribute("aria-selected", String(selected));
+                if (selected) activeIndex = options.length;
                 option.addEventListener("click", () => selectOption(option));
                 options.push(option);
                 section.appendChild(option);
@@ -455,8 +458,8 @@ function setupSearchableDropdown(input, groups) {
         previousValue = getValue();
     });
     input.addEventListener("click", function () {
-        if (list.hidden) {
-            input.select();
+        if (list.hidden && !input.readOnly) {
+            if (!showSelection) input.select();
             showOptions();
         }
     });
@@ -472,12 +475,13 @@ function setupSearchableDropdown(input, groups) {
     window.visualViewport?.addEventListener("scroll", positionList);
 
     input.addEventListener("keydown", function (event) {
-        if (event.isComposing) return;
+        if (event.isComposing || input.readOnly) return;
         if (event.key === "Escape" && !list.hidden) {
             event.preventDefault();
             event.stopPropagation();
             input.value = previousValue;
             close();
+            if (showSelection) input.dispatchEvent(new Event("change", { bubbles: true }));
         } else if (event.key === "Enter" && !list.hidden) {
             event.preventDefault();
             const value = getValue();
@@ -858,6 +862,13 @@ function getTodayDate() {
     return localDateKey(new Date());
 }
 
+// Registration and User Profile use the same calendar date for age.
+function profileAge(birthday, today = getTodayDate()) {
+    if (!birthday || !isValidDateInput(birthday) || birthday > today) return "";
+    const years = Number(today.slice(0, 4)) - Number(birthday.slice(0, 4));
+    return years - (today.slice(5) < birthday.slice(5) ? 1 : 0);
+}
+
 function getWeekStart(dateKey) {
     const date = new Date(dateKey + "T00:00:00");
     date.setDate(date.getDate() - (date.getDay() + 6) % 7);
@@ -1074,20 +1085,9 @@ async function loadDashboardBalance(userId) {
 
 // --- User info (welcome message, avatar, today's date) ---
 function showUserInfo(user) {
-    const welcomeTitle = document.getElementById("welcomeTitle");
-    const userAvatar = document.getElementById("userAvatar");
     const todayLabel = document.getElementById("todayLabel");
 
-    // Saved as user metadata in CreateAccountJS.js.
-    const firstName = user.user_metadata?.firstName;
-
-    if (welcomeTitle && firstName) {
-        welcomeTitle.textContent = `Welcome back, ${firstName}!`;
-    }
-
-    if (userAvatar) {
-        userAvatar.textContent = (firstName || user.email || "U").charAt(0).toUpperCase();
-    }
+    setupUserProfile(user);
 
     if (todayLabel) {
         todayLabel.textContent = new Intl.DateTimeFormat("en-PH", {

@@ -521,6 +521,9 @@
 }
 
 .system-label {
+    max-width: min(28vw, 240px);
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding: 6px 12px;
     border: 1px solid var(--border);
     border-radius: 999px;
@@ -532,6 +535,8 @@
 }
 
 .user-avatar {
+    position: relative;
+    border: none;
     width: 40px;
     height: 40px;
     flex-shrink: 0;
@@ -543,6 +548,25 @@
     color: #ffffff;
     font-size: 15px;
     font-weight: 700;
+}
+
+.user-avatar:is(:hover, :focus-visible):enabled {
+    box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px #7ca386;
+}
+
+.user-avatar:is(:hover, :focus-visible):enabled::after {
+    content: attr(aria-label);
+    position: absolute;
+    top: calc(100% + 11px);
+    right: 0;
+    padding: 6px 10px;
+    border-radius: 7px;
+    background: var(--brand-dark);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(20, 35, 25, 0.13);
 }
 
 /* Overview (welcome + balance) */
@@ -590,6 +614,10 @@
     font-weight: 800;
     letter-spacing: -1px;
     line-height: 1.15;
+}
+
+.overview [data-use-nickname] {
+    overflow-wrap: anywhere;
 }
 
 .overview-tagline {
@@ -1342,4 +1370,251 @@ select.input option:disabled {
 
 #archiveDialog .modal-header > div, .transaction-form select.input {
     min-width: 0;
+}
+
+/* User Profile | Header and tabs */
+.profile-modal[hidden],
+.profile-modal [hidden] {
+    display: none;
+}
+
+.profile-modal .modal-header {
+    align-items: center;
+    gap: 10px;
+}
+
+.profile-modal h2 {
+    line-height: 1.35;
+    letter-spacing: -0.35px;
+}
+
+.profile-modal .modal-header p {
+    color: #637768;
+    overflow-wrap: anywhere;
+}
+
+.profile-edit {
+    padding: 9px 14px;
+    border-color: #d8e4da;
+    color: var(--primary-dark);
+}
+
+.profile-edit svg {
+    width: 16px;
+    height: 16px;
+}
+
+.profile-tabs {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    margin: 16px 24px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.profile-tabs button {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 44px;
+    border: none;
+    background: none;
+    color: #65786a;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.profile-tabs [aria-selected="true"] {
+    border-radius: 9px 9px 0 0;
+    background: var(--brand-tint);
+    color: var(--primary-dark);
+    font-weight: 750;
+}
+
+.profile-tabs::after {
+    content: "";
+    position: absolute;
+    bottom: -1px;
+    width: calc(100% / 3);
+    height: 3px;
+    border-radius: 3px;
+    background: var(--primary);
+    transform: translateX(calc(100% * var(--tab, 0)));
+    transition: transform 0.3s ease-in-out;
+}
+
+/* Profile fields */
+.profile-modal .form-body {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding-block: 22px 24px;
+    align-content: start;
+}
+
+.profile-modal [role="tabpanel"] {
+    animation: profile-tab-in 0.3s ease-out;
+}
+
+@keyframes profile-tab-in {
+    from {
+        opacity: 0;
+        transform: translateX(var(--slide, 0));
+    }
+}
+
+.profile-modal .form-group {
+    grid-column: span 3;
+}
+
+.profile-modal .full-width {
+    grid-column: 1 / -1;
+}
+
+.profile-modal .profile-name,
+.profile-modal .profile-age {
+    grid-column: span 2;
+}
+
+.profile-modal .profile-birthday {
+    grid-column: span 4;
+}
+
+.profile-modal label small {
+    color: #718174;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.profile-nickname {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--primary-dark);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.profile-nickname input {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid #a9bbae;
+    border-radius: 4px;
+    cursor: inherit;
+}
+
+.profile-nickname:has(input:disabled) {
+    cursor: default;
+}
+
+.profile-nickname input:checked {
+    border-color: var(--primary);
+    background: var(--primary);
+}
+
+.profile-nickname input:checked::after,
+.profile-modal .dropdown-option[aria-selected="true"]::after {
+    content: "";
+    width: 9px;
+    height: 5px;
+    margin-bottom: 2px;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: rotate(-45deg);
+}
+
+.profile-nickname input:checked::after {
+    color: #ffffff;
+}
+
+.profile-icon-field {
+    position: relative;
+}
+
+.profile-icon-field svg {
+    position: absolute;
+    top: 50%;
+    right: 13px;
+    transform: translateY(-50%);
+    color: #6d8372;
+    pointer-events: none;
+}
+
+.profile-icon-field .input {
+    padding-right: 36px;
+    height: calc(1.5em + 24px);
+}
+
+.profile-birthday input::-webkit-calendar-picker-indicator {
+    position: absolute;
+    right: 10px;
+    width: 22px;
+    height: 22px;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.profile-modal .input[readonly] {
+    background: var(--background);
+    color: #405a47;
+    cursor: default;
+}
+
+.profile-modal .input::placeholder {
+    color: #87988a;
+}
+
+.profile-modal .dropdown-options {
+    box-shadow: 0 10px 30px rgba(20, 35, 25, 0.16);
+}
+
+.profile-modal .dropdown-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    font-size: 13px;
+}
+
+.profile-modal .input[aria-invalid="true"] {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px rgba(180, 72, 60, 0.08);
+}
+
+.profile-error {
+    color: var(--danger);
+    font-size: 12px;
+}
+
+.profile-modal .modal-actions {
+    flex-shrink: 0;
+}
+
+.profile-modal .modal-actions .button {
+    min-width: 98px;
+}
+
+/* Verify the current password before editing */
+.profile-verify {
+    max-width: 440px;
+}
+
+.profile-verify .modal-header {
+    justify-content: flex-start;
+    gap: 14px;
+}
+
+.profile-lock {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--brand-tint);
+    color: var(--primary-dark);
 }
