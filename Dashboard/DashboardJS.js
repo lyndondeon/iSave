@@ -9,6 +9,7 @@ async function setupDashboard() {
     setupSidebar();
     setupLogout();
     setupTransactionTable(tableBody);
+    const updateCharts = setupTransactionCharts();
 
     try {
         // Only logged-in users can see the dashboard
@@ -25,7 +26,6 @@ async function setupDashboard() {
 
         showUserInfo(user);
 
-        const updateCharts = setupDashboardCharts();
         async function refreshHistory() {
             const transactions = await loadTransactions(tableBody, user.id);
             updateCharts(transactions);

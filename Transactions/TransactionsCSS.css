@@ -1,14 +1,68 @@
 /* iSave | Transactions */
 
-/* Transaction history and totals */
+/* Transaction history */
 .transaction-page {
     align-content: start;
 }
 
-.transaction-summary-grid {
+/* Summary cards */
+.summary-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
+}
+
+.summary-card > div:last-child {
+    min-width: 0;
+}
+
+.summary-grid .summary-card {
+    position: relative;
+}
+
+.summary-grid .summary-label {
+    display: block;
+    border: 0;
+    background: transparent;
+    text-align: left;
+}
+
+.summary-grid .summary-label::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-md);
+}
+
+.summary-grid .summary-card:hover,
+.summary-grid .summary-card:has([aria-pressed="true"]) {
+    border-color: var(--primary);
+}
+
+.summary-grid .summary-label[aria-pressed="true"] {
+    color: var(--primary-dark);
+}
+
+.summary-grid .summary-label[aria-pressed="true"]::after {
+    box-shadow: inset 0 -3px var(--primary);
+}
+
+.summary-icon.is-cash-flow {
+    background: #e5efff;
+    color: #245cb5;
+}
+
+.summary-icon.is-savings {
+    background: #f1eaff;
+    color: #7441bb;
+}
+
+.summary-value {
+    white-space: nowrap;
+}
+
+#totalLoanProceeds {
+    overflow-wrap: anywhere;
 }
 
 /* Search and filters */

@@ -1049,16 +1049,6 @@ async function loadTransactions(tableBody, userId) {
     const { transactions: data, accounts } = await loadTransactionHistory(userId);
 
     updateRecordCount(data.length);
-    const { income, expenses, proceeds, net, savingsRate } = getMonthToDateTotals(data);
-    document.getElementById("totalIncome").textContent = formatPeso(income);
-    document.getElementById("totalExpenses").textContent = formatPeso(expenses);
-    document.getElementById("totalNetCashFlow").textContent = (net > 0 ? "+" : "") + formatPeso(net);
-    document.getElementById("totalLoanProceeds").textContent =
-        proceeds > 0 ? ` · Includes ${formatPeso(proceeds)} in loan proceeds` : "";
-    document.getElementById("savingsRate").textContent = savingsRate === null
-        ? "N/A"
-        : savingsRate.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
-
     renderTransactionRows(
         tableBody,
         data.slice(0, DASHBOARD_TRANSACTION_LIMIT),
@@ -1100,7 +1090,7 @@ function showUserInfo(user) {
 // --- Summary cards ---
 // Keep the normal font size unless the full amount needs more room.
 function setupSummaryAmounts() {
-    if (!document.querySelector(".summary-grid, .loan-summary-grid")) return;
+    if (!document.querySelector(".summary-grid, .loan-summary-grid, .transaction-chart")) return;
 
     const amounts = document.querySelectorAll(".overview-balance strong, .summary-value, .loan-metric strong");
     const text = document.createRange();

@@ -139,7 +139,7 @@
     }
 }
 
-/* Dashboard | Summary grid */
+/* Transactions | Summary grid */
 @media (width < 1200px) {
     .summary-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -155,26 +155,6 @@
 
 /* Transaction filters and pagination on phones */
 @media (max-width: 720px) {
-    .transaction-summary-grid {
-        gap: 10px;
-    }
-
-    .transaction-summary-grid .summary-card {
-        min-width: 0;
-        gap: 9px;
-        padding: 13px 10px;
-    }
-
-    .transaction-summary-grid .summary-icon {
-        width: 34px;
-        height: 34px;
-    }
-
-    .transaction-summary-grid .summary-value {
-        overflow-wrap: anywhere;
-        font-size: 15px;
-    }
-
     .transaction-filter-panel {
         padding: 18px 16px;
     }
@@ -475,6 +455,11 @@
         flex: 1;
     }
 
+    #chartRange .form-group {
+        flex: 1 1 160px;
+    }
+
+    #chartRange,
     #categoryFilters,
     #chartBody {
         padding: 14px 16px;

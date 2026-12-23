@@ -8,7 +8,9 @@ const app = vm.createContext({
     window: { supabase: { createClient: () => ({}) } },
     document: { addEventListener() {} }
 });
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "UniversalJS.js"), "utf8"), app);
+for (const script of ["UniversalJS.js", "TransactionCharts.js", "Transactions/TransactionsJS.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "..", script), "utf8"), app);
+}
 
 const today = "2026-01-19";
 
@@ -60,8 +62,10 @@ test("savings can be negative even with positive cash flow and use combined inco
     assert.equal(totals.savingsRate, -25);
 });
 
-test("dashboard refresh updates all cards while keeping recent history and balance separate", async () => {
+test("dashboard keeps the expenses chart, recent history and balance without summary cards", async () => {
     const html = fs.readFileSync(path.join(__dirname, "..", "Dashboard", "Dashboard.html"), "utf8");
+    assert.doesNotMatch(html, /data-chart=/);
+    assert.match(html, /id="transactionChart"/);
     const elements = Object.fromEntries(Array.from(html.matchAll(/id="([^"]+)"/g), m => [m[1], {}]));
     app.document.getElementById = id => elements[id];
     elements.totalBalance.textContent = "₱123.00";
@@ -70,24 +74,32 @@ test("dashboard refresh updates all cards while keeping recent history and balan
     app.renderTransactionRows = (body, rows) => { body.rows = rows; };
     const table = {};
     await app.loadTransactions(table, "test");
+    assert.equal(elements.recordSummary.textContent, "8 transactions recorded");
+    assert.deepEqual(table.rows, transactions.slice(0, 5));
+    assert.equal(elements.totalBalance.textContent, "₱123.00");
+});
+
+test("Transactions shows the four month-to-date cards above the chart, filters and table", () => {
+    const html = fs.readFileSync(path.join(__dirname, "..", "Transactions", "Transactions.html"), "utf8");
+    assert.deepEqual(Array.from(html.matchAll(/data-chart="([^"]+)"/g), m => m[1]),
+        ["income", "expenses", "net", "savings"]);
+    assert.match(html, /summary-grid[\s\S]+id="transactionChart"[\s\S]+transaction-filter-panel[\s\S]+transaction-history/);
+    assert.doesNotMatch(html, /pageTotalCount|transaction-summary-grid/);
+    const elements = Object.fromEntries(Array.from(html.matchAll(/id="([^"]+)"/g), m => [m[1], {}]));
+    app.document.getElementById = id => elements[id];
+    app.getTodayDate = () => today;
+    app.renderTransactionSummary(transactions);
     assert.equal(elements.totalIncome.textContent, "₱30,000.00");
     assert.equal(elements.totalExpenses.textContent, "₱18,000.00");
     assert.equal(elements.totalNetCashFlow.textContent, "+₱17,000.00");
     assert.match(elements.totalLoanProceeds.textContent, /₱5,000.00/);
     assert.equal(elements.savingsRate.textContent, "40.00%");
-    assert.equal(elements.recordSummary.textContent, "8 transactions recorded");
-    assert.deepEqual(table.rows, transactions.slice(0, 5));
-    assert.equal(elements.totalBalance.textContent, "₱123.00");
-
-    app.loadTransactionHistory = async () => ({ transactions: [transactions[4]] });
-    await app.loadTransactions(table, "test");
+    app.renderTransactionSummary([transactions[4]]);
     assert.equal(elements.totalIncome.textContent, "₱0.00");
     assert.equal(elements.totalNetCashFlow.textContent, "-₱3,000.00");
     assert.equal(elements.totalLoanProceeds.textContent, "");
     assert.equal(elements.savingsRate.textContent, "N/A");
 });
-
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "Dashboard", "DashboardCharts.js"), "utf8"), app);
 
 test("calendar ranges start on Mondays and page across year, quarter and leap-day boundaries", () => {
     assert.equal(app.getWeekStart("2026-01-04"), "2025-12-29");
@@ -101,6 +113,50 @@ test("calendar ranges start on Mondays and page across year, quarter and leap-da
         { start: "2025-10-01", end: "2025-12-31", interval: "quarter" });
     assert.deepEqual({ ...app.chartWindow("savings", "year", 0, today) },
         { start: "2021-01-01", end: today, interval: "year" });
+});
+
+test("a single-day custom range includes both payments and loan proceeds on that date", () => {
+    const range = { start: today, end: today, interval: "custom" };
+    const rows = transactions.filter(row => row.Date === today);
+    for (const chart of ["income", "net", "savings"]) {
+        const points = app.chartSeries(rows, chart, range);
+        assert.deepEqual(Array.from(points, p => ({ ...p })), [
+            { date: today, end: today, income: 0, expenses: 3000, net: 2000, savings: null }
+        ]);
+    }
+    assert.equal(app.categoryBreakdown(rows, new Set()).total, 300000);
+});
+
+test("custom comparisons clip partial calendar weeks and retain the first and last transactions", () => {
+    const range = { start: "2025-12-31", end: "2026-01-16", interval: "custom" };
+    const rows = [
+        { Date: range.start, Type: "Income", Amount: 100 },
+        { Date: "2026-01-01", Type: "Expenses", Amount: 30 },
+        { Date: "2026-01-16", Type: "Income", Amount: 50 }
+    ];
+    for (const chart of ["income", "savings"]) {
+        const points = app.chartSeries(rows, chart, range);
+        assert.deepEqual(Array.from(points, p => [p.date, p.end, p.income, p.expenses, p.savings]), [
+            [range.start, "2026-01-04", 100, 30, 70],
+            ["2026-01-05", "2026-01-11", 0, 0, null],
+            ["2026-01-12", range.end, 50, 0, 100]
+        ]);
+    }
+});
+
+test("long custom cash flow ranges carry balances across partial months and leap day", () => {
+    const range = { start: "2023-02-18", end: "2024-03-02", interval: "custom" };
+    const points = app.chartSeries([
+        { Date: range.start, Type: "Income", Amount: 50 },
+        { Date: "2024-02-29", Type: "Expenses", Amount: 10 },
+        { Date: range.end, Type: "Loan Proceeds", Amount: 25 }
+    ], "net", range);
+    assert.equal(points[0].date, range.start);
+    assert.equal(points[0].net, 50);
+    assert.equal(points.at(-2).end, "2024-02-29");
+    assert.equal(points.at(-2).net, 40);
+    assert.equal(points.at(-1).end, range.end);
+    assert.equal(points.at(-1).net, 65);
 });
 
 test("expense categories use actual transaction names, keep every category, and recalculate visible totals", () => {

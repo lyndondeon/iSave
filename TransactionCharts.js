@@ -1,14 +1,15 @@
-// iSave | Dashboard charts. Calendar keys match Transactions.Date, not created_at.
+// iSave | Dashboard and Transactions charts. Calendar keys match Transactions.Date, not created_at.
 const chartMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const chartColors = { income: "#477653", expenses: "#ce7666", net: "#356bc0", savings: "#8056c0" };
 
 function chartPeriodStart(key, interval) {
-    if (interval === "week") return getWeekStart(key);
+    if (interval === "day") return key;
+    if (interval === "week") return getWeekStart(key).padStart(10, "0");
     const date = new Date(key + "T00:00:00");
     date.setDate(1);
     if (interval === "quarter") date.setMonth(Math.floor(date.getMonth() / 3) * 3);
     if (interval === "year") date.setMonth(0);
-    return localDateKey(date);
+    return localDateKey(date).padStart(10, "0");
 }
 
 function shiftChartDate(key, interval, count) {
@@ -16,7 +17,7 @@ function shiftChartDate(key, interval, count) {
     if (interval === "day") date.setDate(date.getDate() + count);
     else if (interval === "week") date.setDate(date.getDate() + 7 * count);
     else date.setMonth(date.getMonth() + count * { month: 1, quarter: 3, year: 12 }[interval]);
-    return localDateKey(date);
+    return localDateKey(date).padStart(10, "0");
 }
 
 // Compare six calendar periods, or explore one in detail. The current period ends today.
@@ -27,6 +28,21 @@ function chartWindow(chart, interval, page, today) {
     const start = shiftChartDate(after, interval, -count);
     const end = page === 0 ? today : shiftChartDate(after, "day", -1);
     return { start, end, interval };
+}
+
+// Use finer detail for short ranges and calendar periods for longer comparisons.
+function chartStep(chart, { start, end, interval }) {
+    if (interval !== "custom") return chart === "net" ? "day" : interval;
+    const days = (Date.parse(end) - Date.parse(start)) / 86400000 + 1;
+    if (chart === "net") {
+        if (days <= 366) return "day";
+        return days <= 3652 ? "month" : "year";
+    }
+    if (days <= 14) return "day";
+    if (days <= 84) return "week";
+    if (days <= 366) return "month";
+    if (days <= 1096) return "quarter";
+    return "year";
 }
 
 function expenseCategory(row) {
@@ -50,26 +66,31 @@ function categoryBreakdown(rows, hidden) {
     return { categories, total };
 }
 
-function chartSeries(rows, chart, { start, end, interval }) {
-    const step = chart === "net" ? "day" : interval;
+function chartSeries(rows, chart, range, step = chartStep(chart, range)) {
+    const { start, end } = range;
     const buckets = new Map();
     for (const row of rows) {
-        const key = step === "day" ? row.Date : chartPeriodStart(row.Date, step);
+        const key = chartPeriodStart(row.Date, step);
         if (!buckets.has(key)) buckets.set(key, []);
         buckets.get(key).push(row);
     }
 
     const points = [];
     let runningCents = 0;
-    for (let date = start; date <= end; date = shiftChartDate(date, step, 1)) {
-        const totals = getTransactionTotals(buckets.get(date) || []);
+    // A custom range can start and end partway through a calendar period.
+    for (let date = start; date <= end;) {
+        const key = chartPeriodStart(date, step);
+        const totals = getTransactionTotals(buckets.get(key) || []);
         runningCents += toCents(totals.net);
-        const last = shiftChartDate(shiftChartDate(date, step, 1), "day", -1);
+        const next = shiftChartDate(key, step, 1);
+        const last = next > end || next.length > 10; // The next period can fall past year 9999.
         points.push({
-            date, end: last > end ? end : last,
+            date, end: last ? end : shiftChartDate(next, "day", -1),
             income: totals.income, expenses: totals.expenses,
             net: runningCents / 100, savings: totals.savingsRate
         });
+        if (last) break;
+        date = next;
     }
     return points;
 }
@@ -156,12 +177,57 @@ function setupChartTooltip(panel) {
     return { show, hide, bind };
 }
 
-function setupDashboardCharts() {
-    const panel = document.getElementById("dashboardChart");
+function setupTransactionCharts() {
+    const panel = document.getElementById("transactionChart");
+    panel.insertAdjacentHTML("beforeend", `
+        <div class="transactions-header">
+            <div aria-live="polite">
+                <h3 id="chartTitle">Expenses</h3>
+                <p id="chartDates">Loading transactions…</p>
+            </div>
+            <div class="chart-controls">
+                <button type="button" class="button button-secondary" id="categoryToggle" disabled
+                    aria-expanded="false" aria-controls="categoryFilters">Categories</button>
+                <div class="chart-period">
+                    <button type="button" class="button button-secondary" id="chartPrevious" aria-label="Previous period" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+                    </button>
+                    <select class="input" id="chartInterval" aria-label="Chart interval" disabled>
+                        <option value="week">By Week</option>
+                        <option value="month" selected>By Months</option>
+                        <option value="quarter">By Quarter</option>
+                        <option value="year">By Year</option>
+                        <option value="custom">Custom Date Range</option>
+                    </select>
+                    <button type="button" class="button button-secondary" id="chartNext" aria-label="Next period" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div id="chartRange" role="group" aria-label="Custom Date Range" hidden>
+            <div class="form-group">
+                <label for="chartStartDate">Start Date</label>
+                <input class="input" type="date" id="chartStartDate" required />
+            </div>
+            <div class="form-group">
+                <label for="chartEndDate">End Date</label>
+                <input class="input" type="date" id="chartEndDate" required />
+            </div>
+        </div>
+        <div id="categoryFilters" hidden>
+            <label class="category-all"><input type="checkbox" id="allCategories" checked /> All categories</label>
+            <div id="categoryChoices"></div>
+        </div>
+        <div id="chartBody"></div>`);
     const tooltip = setupChartTooltip(panel);
     const body = document.getElementById("chartBody");
     const cards = document.querySelectorAll(".summary-grid [data-chart]");
     const interval = document.getElementById("chartInterval");
+    const dates = document.getElementById("chartDates");
+    const customRange = document.getElementById("chartRange");
+    const startDate = document.getElementById("chartStartDate");
+    const endDate = document.getElementById("chartEndDate");
     const previous = document.getElementById("chartPrevious");
     const next = document.getElementById("chartNext");
     const toggle = document.getElementById("categoryToggle");
@@ -171,7 +237,7 @@ function setupDashboardCharts() {
     const hidden = new Set();
     const colors = new Map();
     const views = {
-        expenses: { title: "Expenses by category", interval: "month", page: 0 },
+        expenses: { title: "Expenses", interval: "month", page: 0 },
         income: { title: "Income vs. expenses", interval: "week", page: 0 },
         net: { title: "Net cash flow", interval: "month", page: 0 },
         savings: { title: "Savings rate trend", interval: "month", page: 0 }
@@ -216,18 +282,34 @@ function setupDashboardCharts() {
     function render() {
         if (!today) return;
         const view = views[chart];
-        const range = chartWindow(chart, view.interval, view.page, today);
-        const rows = history.filter(row => row.Date >= range.start && row.Date <= range.end);
+        const custom = view.interval === "custom";
+        const range = custom ? view.custom : chartWindow(chart, view.interval, view.page, today);
         document.getElementById("chartTitle").textContent = view.title;
-        document.getElementById("chartDates").textContent = formatDate(range.start) + " – " + formatDate(range.end);
         interval.value = view.interval;
-        previous.disabled = !earliest || earliest >= range.start;
-        next.disabled = view.page === 0;
+        customRange.hidden = !custom;
+        previous.hidden = next.hidden = custom;
+        previous.disabled = custom || earliest >= range.start;
+        next.disabled = custom || view.page === 0;
         toggle.hidden = chart !== "expenses";
         toggle.disabled = !colors.size;
         tooltip.hide();
         body.replaceChildren();
         redraw = null;
+        if (custom) {
+            if (startDate.value !== range.start) startDate.value = range.start;
+            if (endDate.value !== range.end) endDate.value = range.end;
+            if (!isValidDateInput(range.start) || !isValidDateInput(range.end) || range.start > range.end) {
+                dates.textContent = "Custom Date Range";
+                const message = range.start && range.end && range.start > range.end
+                    ? "End Date must be on or after Start Date." : "Choose a valid Start Date and End Date.";
+                const error = createTextElement("p", message, "chart-range-error");
+                error.setAttribute("role", "alert");
+                body.append(error);
+                return;
+            }
+        }
+        dates.textContent = formatDate(range.start) + " – " + formatDate(range.end);
+        const rows = history.filter(row => row.Date >= range.start && row.Date <= range.end);
         if (chart === "expenses") {
             const { categories, total } = categoryBreakdown(rows, hidden);
             if (total > 0) renderExpenseRing(body, categories, total, colors, hidden.size > 0, tooltip);
@@ -237,7 +319,8 @@ function setupDashboardCharts() {
             return;
         }
 
-        const points = chartSeries(rows, chart, range);
+        const step = chartStep(chart, range);
+        const points = chartSeries(rows, chart, range, step);
         if (chart === "savings" && points.every(point => point.savings === null)) {
             body.append(createTextElement("p", "Savings rate is unavailable without income in this period.", "chart-empty"));
             return;
@@ -249,7 +332,7 @@ function setupDashboardCharts() {
             body.append(createTextElement("p", message, "chart-empty"));
             return;
         }
-        redraw = renderTrend(body, chart, points, view.interval, tooltip);
+        redraw = renderTrend(body, chart, points, step, tooltip);
         redraw();
     }
 
@@ -265,8 +348,17 @@ function setupDashboardCharts() {
         });
     }
     interval.addEventListener("change", () => {
-        views[chart].interval = interval.value;
-        views[chart].page = 0;
+        const view = views[chart];
+        if (interval.value === "custom" && !view.custom) {
+            const { start, end } = chartWindow(chart, view.interval, view.page, today);
+            view.custom = { start, end, interval: "custom" };
+        }
+        view.interval = interval.value;
+        view.page = 0;
+        render();
+    });
+    customRange.addEventListener("change", () => {
+        views[chart].custom = { start: startDate.value, end: endDate.value, interval: "custom" };
         render();
     });
     previous.addEventListener("click", () => { views[chart].page++; render(); });
@@ -292,7 +384,8 @@ function setupDashboardCharts() {
 
     return transactions => {
         today = getTodayDate();
-        history = transactions.filter(row => row.Date && row.Date <= today);
+        interval.disabled = false;
+        history = transactions.filter(row => row.Date);
         earliest = history.reduce((min, row) => row.Date < min ? row.Date : min, today);
         buildChoices();
         render();
@@ -441,7 +534,8 @@ function renderTrend(body, chart, points, interval, tooltip) {
         ticks.push({ value: i * step, label: chart === "savings" ? amount + "%" : "₱" + amount });
     }
     const left = Math.max(...ticks.map(tick => tick.label.length)) * 8 + 12;
-    const y = value => 16 + 182 * (top - value / step) / (top - bottom);
+    const plotTop = chart === "savings" ? 24 : 16;
+    const y = value => plotTop + (198 - plotTop) * (top - value / step) / (top - bottom);
     let selected = last;
     let x, spacing, cursor, marker, detail;
 
@@ -465,8 +559,9 @@ function renderTrend(body, chart, points, interval, tooltip) {
         const width = plot.clientWidth;
         if (!width) return;
         svg.replaceChildren();
-        const right = width - (bars ? 6 : 28);
-        const inset = Math.max(left, 26);
+        const right = width - (bars ? 14 : 28);
+        // The first line-chart label is centered on the first point, beside the lowest y-axis tick.
+        const inset = bars ? left : left + 8;
         spacing = (right - inset) / (bars ? points.length : last || 1);
         x = i => last === 0 ? (right + inset) / 2 : inset + spacing * (bars ? i + 0.5 : i);
         for (const tick of ticks) {
@@ -475,15 +570,18 @@ function renderTrend(body, chart, points, interval, tooltip) {
             chartMark(svg, "text", { x: left - 9, y: row + 4, "text-anchor": "end" }, tick.label);
         }
 
-        // Stack month/day or quarter/year on narrow plots to keep each group labelled.
-        const slots = cash ? Math.min(points.length, 10, Math.max(2, Math.floor((right - inset) / 60))) : points.length;
+        // Limit labels on narrow plots while keeping every point available for inspection.
+        const capacity = Math.max(2, Math.floor((right - inset) / (cash ? 60 : 34)));
+        const slots = Math.min(points.length, cash ? Math.min(10, capacity) : capacity);
+        const showYear = interval === "month" && points[0].date.slice(0, 4) !== points[last].date.slice(0, 4);
         for (let i = 0; i < slots; i++) {
             const j = slots === 1 ? 0 : Math.round(i * last / (slots - 1));
-            const label = chartTickLabel(points[j].date, cash ? "day" : interval);
+            const date = points[j].date;
+            const label = chartTickLabel(date, interval) + (showYear ? " ’" + date.slice(2, 4) : "");
             const lines = !cash && spacing < 55 ? label.split(" ") : [label];
             lines.forEach((line, n) => {
                 chartMark(svg, "text", {
-                    x: x(j), y: lines.length === 1 ? 222 : 215 + 14 * n,
+                    x: x(j), y: lines.length === 1 ? 222 : 213 + 17 * n,
                     "text-anchor": "middle", "font-size": spacing < 35 && !cash ? 10 : 12
                 }, line);
             });
@@ -493,11 +591,12 @@ function renderTrend(body, chart, points, interval, tooltip) {
         chartMark(cursor, "line", { x1: 0, y1: 10, x2: 0, y2: 200, stroke: "#89a48f", "stroke-dasharray": "4 4" });
         if (bars) {
             const w = Math.min(36, spacing * 0.32);
+            const gap = Math.min(2, spacing * 0.1);
             points.forEach((point, i) => {
                 for (const key of ["income", "expenses"]) {
                     const value = point[key];
                     chartMark(svg, "rect", {
-                        x: x(i) + (key === "income" ? -w - 2 : 2), y: y(Math.max(0, value)),
+                        x: x(i) + (key === "income" ? -w - gap : gap), y: y(Math.max(0, value)),
                         width: w, height: Math.abs(y(0) - y(value)), rx: Math.min(4, w / 4), fill: chartColors[key]
                     });
                 }
@@ -518,7 +617,7 @@ function renderTrend(body, chart, points, interval, tooltip) {
             }
             chartMark(svg, "path", { d: path, fill: "none", stroke: color, "stroke-width": 3, "stroke-linejoin": "round" });
             points.forEach((p, i) => {
-                if (p[chart] === null || (spacing < 16 && i !== last && i !== 0)) return;
+                if (p[chart] === null || (cash && spacing < 16 && i !== last && i !== 0)) return;
                 chartMark(svg, "circle", { cx: x(i), cy: y(p[chart]), r: 5, fill: color, stroke: "white", "stroke-width": 2 });
                 if (!cash && spacing > 90 && Math.abs(p.savings) < 1000) {
                     chartMark(svg, "text", { x: x(i), y: y(p.savings) - 10, fill: color, "text-anchor": "middle" },

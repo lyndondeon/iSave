@@ -1,5 +1,18 @@
 // iSave | Transactions
 
+// The cards keep their month-to-date totals independently of table and chart filters.
+function renderTransactionSummary(transactions) {
+    const { income, expenses, proceeds, net, savingsRate } = getMonthToDateTotals(transactions);
+    document.getElementById("totalIncome").textContent = formatPeso(income);
+    document.getElementById("totalExpenses").textContent = formatPeso(expenses);
+    document.getElementById("totalNetCashFlow").textContent = (net > 0 ? "+" : "") + formatPeso(net);
+    document.getElementById("totalLoanProceeds").textContent =
+        proceeds > 0 ? ` · Includes ${formatPeso(proceeds)} in loan proceeds` : "";
+    document.getElementById("savingsRate").textContent = savingsRate === null
+        ? "N/A"
+        : savingsRate.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
+}
+
 // Transaction history, filters, pagination and export
 async function setupTransactionsPage() {
     const body = document.getElementById("transactionPageBody");
@@ -7,6 +20,7 @@ async function setupTransactionsPage() {
     setupSidebar();
     setupLogout();
     setupTransactionTable(body);
+    const updateCharts = setupTransactionCharts();
     try {
         const { data: sessionData, error: sessionError } = await db.auth.getSession();
         if (sessionError) throw sessionError;
@@ -32,7 +46,7 @@ async function setupTransactionsPage() {
         let accounts = new Map();
         let page = 1;
 
-        // --- Filter the full history before calculating totals or selecting a page ---
+        // --- Filter the full history before selecting a page ---
         function matchesDate(date, today, monday) {
             switch (dateMode.value) {
                 case "today":
@@ -86,25 +100,14 @@ async function setupTransactionsPage() {
             });
         }
 
-        // --- Totals for all matching rows ---
-        function renderTotals(rows) {
-            const { income, expenses, proceeds, net } = getTransactionTotals(rows);
-            document.getElementById("pageTotalCount").textContent = String(rows.length);
-            document.getElementById("pageIncome").textContent = formatPeso(income);
-            document.getElementById("pageExpenses").textContent = formatPeso(expenses);
-            document.getElementById("pageNet").textContent = formatPeso(net);
-            document.getElementById("pageLoanProceeds").textContent = formatPeso(proceeds);
-            document.getElementById("transactionResultSummary").textContent =
-                `${rows.length} ${rows.length === 1 ? "transaction" : "transactions"}`;
-        }
-
         // --- Only the current page goes into the table ---
         function renderPage() {
             const rows = getFilteredTransactions();
             const pageSize = Number(size.value);
             const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
             page = Math.min(page, pageCount);
-            renderTotals(rows);
+            document.getElementById("transactionResultSummary").textContent =
+                `${rows.length} ${rows.length === 1 ? "transaction" : "transactions"}`;
 
             const offset = (page - 1) * pageSize;
             const visibleRows = rows.slice(offset, page * pageSize);
@@ -157,6 +160,8 @@ async function setupTransactionsPage() {
             const history = await loadTransactionHistory(userId);
             records = history.transactions;
             accounts = history.accounts;
+            renderTransactionSummary(records);
+            updateCharts(records);
             refreshFilterChoices();
             showFirstPage();
         }
@@ -234,6 +239,7 @@ async function setupTransactionsPage() {
         await reloadTransactions();
     } catch (error) {
         logError("TRANSACTIONS PAGE", error);
+        document.getElementById("chartDates").textContent = "Unable to refresh the chart.";
         showTableMessage(body, "Unable to load transactions. Refresh the page to try again.");
     }
 }
