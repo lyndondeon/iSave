@@ -339,6 +339,23 @@ function updateDateInput(toggle, input, hint, manualHint) {
 }
 
 // --- Searchable categories and vendors ---
+const expenseCategories = {
+    label: "Expense Categories",
+    items: [
+        "Food and Drinks",
+        "Transportation",
+        "Loads & Internet",
+        "Groceries & Shopping",
+        "Health & Medical",
+        "Housing",
+        "Education",
+        "Family & Support",
+        "Travel & Vacation",
+        "Electronic & Gadgets",
+        "Others"
+    ]
+};
+
 const traditionalBanks = {
     label: "Traditional Banks",
     items: [
@@ -433,6 +450,8 @@ function setupSearchableDropdown(input, groups, { maxHeight = 240, showSelection
             }
             for (const item of matches) {
                 const option = createTextElement("div", item, "dropdown-option");
+                // Optional details appear in the list, never in the selected value.
+                if (group.detail) option.dataset.detail = group.detail(item);
                 option.id = `${list.id}-${options.length}`;
                 option.setAttribute("role", "option");
                 const selected = showSelection && !search && item === input.value;
@@ -1363,24 +1382,7 @@ function setupTransactionModal(userId, openLoanPayment, refreshAfterSave) {
     const getPayrollCutoff = setupSearchableDropdown(payrollCutoff, [
         { label: "Payroll cutoff", items: ["1st", "2nd"] }
     ]);
-    const getExpenseCategory = setupSearchableDropdown(expenseCategory, [
-        {
-            label: "Expense Categories",
-            items: [
-                "Food and Drinks",
-                "Transportation",
-                "Loads & Internet",
-                "Groceries & Shopping",
-                "Health & Medical",
-                "Housing",
-                "Education",
-                "Family & Support",
-                "Travel & Vacation",
-                "Electronic & Gadgets",
-                "Others"
-            ]
-        }
-    ]);
+    const getExpenseCategory = setupSearchableDropdown(expenseCategory, [expenseCategories]);
 
     // Each form keeps its own account options and retry ID.
     let transferAccounts = [];

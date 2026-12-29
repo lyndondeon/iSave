@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<!-- iSave | Add Transaction -->
+<html lang="en" class="app-page">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Add Transaction | iSave</title>
+        <!-- Stylesheets in cascade order -->
+        <link rel="stylesheet" href="../AppBase.css" />
+        <link rel="stylesheet" href="../PaymentDialogs.css" />
+        <link rel="stylesheet" href="../UniversalCSS.css" />
+        <link rel="stylesheet" href="../UniversalResponsive.css" />
+        <link rel="stylesheet" href="AddTransactionCSS.css" />
+    </head>
+    <body>
+        <div class="app">
+            <!-- Sidebar and mobile menu -->
+            <aside class="sidebar" id="sidebar" aria-label="Main menu">
+                <div class="sidebar-header">
+                    <div class="brand">
+                        <div class="brand-logo" aria-hidden="true">i</div>
+                        <span class="brand-name">iSave</span>
+                    </div>
+                    <button type="button" id="closeSidebar" class="close-sidebar" aria-label="Close menu">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="22"
+                            height="22"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Page links -->
+                <nav class="sidebar-nav">
+                    <a href="../Dashboard/Dashboard.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 10.5 12 3l9 7.5" />
+                            <path d="M5 9.5V21h14V9.5" />
+                        </svg>
+                        Dashboard
+                    </a>
+                    <a href="../AddTransaction/AddTransaction.html" class="nav-link active" aria-current="page">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 8v8m-4-4h8" />
+                        </svg>
+                        Add Transaction
+                    </a>
+                    <a href="../Transactions/Transactions.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                        </svg>
+                        Transactions
+                    </a>
+                    <a href="../Loans/Loans.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 3v18h18" />
+                            <path d="M7 15v2M12 10v7M17 6v11" />
+                        </svg>
+                        Loans
+                    </a>
+                    <a href="../MonthlyBills/MonthlyBills.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21V3ZM9 8h6M9 12h4" />
+                        </svg>
+                        Monthly Bills
+                    </a>
+                    <a href="../PlansAndGoals/PlansAndGoals.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <circle cx="12" cy="12" r="9" />
+                            <circle cx="12" cy="12" r="5" />
+                            <circle cx="12" cy="12" r="1" />
+                        </svg>
+                        Plans and Goals
+                    </a>
+                    <a href="../Calendar/Calendar.HTML" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <rect x="3" y="5" width="18" height="16" rx="2" />
+                            <path d="M16 3v4M8 3v4M3 10h18M8 14h.1M12 14h.1M16 14h.1M8 17h.1M12 17h.1" />
+                        </svg>
+                        Calendar
+                    </a>
+                    <a href="../Banks/Banks.html" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 10h18M5 10V7l7-4 7 4v3M5 10v9m4-9v9m6-9v9m4-9v9M3 21h18" />
+                        </svg>
+                        Banks
+                    </a>
+                </nav>
+
+                <!-- Log out and savings reminder -->
+                <div class="sidebar-footer">
+                    <button type="button" id="logoutButton" class="nav-link">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <path d="m16 17 5-5-5-5M21 12H9" />
+                        </svg>
+                        Log out
+                    </button>
+                    <p class="sidebar-quote">"Small steps today, big savings tomorrow."</p>
+                </div>
+            </aside>
+
+            <!-- Backdrop for the mobile menu -->
+            <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+            <div class="main-area">
+                <!-- Page title and user profile -->
+                <header class="topbar">
+                    <button
+                        type="button"
+                        id="openSidebar"
+                        class="hamburger"
+                        aria-label="Open menu"
+                        aria-controls="sidebar"
+                        aria-expanded="false"
+                    >
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="22"
+                            height="22"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M3 6h18M3 12h18M3 18h18" />
+                        </svg>
+                    </button>
+                    <div class="page-title">
+                        <h1>Add Transaction</h1>
+                        <p>Personal finance manager</p>
+                    </div>
+                    <div class="topbar-right">
+                        <span class="system-label" id="userNickname" hidden></span>
+                        <button type="button" class="user-avatar" id="userAvatar" aria-label="User Profile"
+                            aria-haspopup="dialog" disabled>U</button>
+                    </div>
+                </header>
+
+                <main class="main-content" id="addTransactionPage" inert>
+                    <section class="overview" aria-label="Preview balance">
+                        <div class="overview-balance">
+                            <span>
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M20 8V6.8A1.8 1.8 0 0 0 18.2 5H5.5a2.5 2.5 0 0 0 0 5H20v9a1 1 0 0 1-1 1H5.5A2.5 2.5 0 0 1 3 17.5v-10M20 13h-3a2 2 0 0 0 0 4h3" />
+                                </svg>
+                                Total balance
+                            </span>
+                            <strong id="totalBalance">—</strong>
+                            <small id="accountCount"></small>
+                        </div>
+                        <a class="button history" href="../Transactions/Transactions.html">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 11a9 9 0 1 1 2.5 7.2M3 5v6h6m3-4v5l3 2" />
+                            </svg>
+                            View history
+                        </a>
+                    </section>
+
+                    <section class="action-group">
+                        <h2>Everyday transactions</h2>
+                        <div class="transaction-actions">
+                            <button type="button" class="summary-card" data-action="expenses" aria-haspopup="dialog">
+                                <span class="summary-icon is-expense">
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M4 8h16l1 11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2L4 8Zm5 2V6a3 3 0 0 1 6 0v4" />
+                                    </svg>
+                                </span>
+                                <span class="action-copy">
+                                    <strong>Expenses</strong>
+                                    <span>Food, transport and more</span>
+                                </span>
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m9 6 6 6-6 6" />
+                                </svg>
+                            </button>
+                            <button type="button" class="summary-card" data-action="transaction" aria-haspopup="dialog">
+                                <span class="summary-icon is-cash-flow">
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M3 7h17m-4-4 4 4-4 4m5 6H4m4 4-4-4 4-4" />
+                                    </svg>
+                                </span>
+                                <span class="action-copy">
+                                    <strong>Bank Transfer</strong>
+                                    <span>Move money between accounts</span>
+                                </span>
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m9 6 6 6-6 6" />
+                                </svg>
+                            </button>
+                            <button type="button" class="summary-card" data-action="withdraw" aria-haspopup="dialog">
+                                <span class="summary-icon sand">
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M5 10H3V3h18v7h-2M6 7h12M7 7v13h10V7" />
+                                        <circle cx="12" cy="13" r="2" />
+                                        <path d="M10.5 17.5h3" />
+                                    </svg>
+                                </span>
+                                <span class="action-copy">
+                                    <strong>Withdraw</strong>
+                                    <span>Take cash out of an account</span>
+                                </span>
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m9 6 6 6-6 6" />
+                                </svg>
+                            </button>
+                        </div>
+                    </section>
+
+                    <section class="action-group">
+                        <h2>Payments and savings</h2>
+                        <div class="transaction-actions">
+                            <button type="button" class="summary-card" data-action="bills" aria-haspopup="dialog">
+                                <span class="summary-icon amber">
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21V3ZM9 8h6M9 12h4" />
+                                    </svg>
+                                </span>
+                                <span class="action-copy">
+                                    <strong>Pay Bills</strong>
+                                    <span>Monthly bills and loan payments</span>
+                                </span>
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m9 6 6 6-6 6" />
+                                </svg>
+                            </button>
+                            <button type="button" class="summary-card" data-action="goals" aria-haspopup="dialog">
+                                <span class="summary-icon is-savings">
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <circle cx="12" cy="12" r="9" />
+                                        <circle cx="12" cy="12" r="5" />
+                                        <circle cx="12" cy="12" r="1" />
+                                    </svg>
+                                </span>
+                                <span class="action-copy">
+                                    <strong>Plans and Goals</strong>
+                                    <span>Add to a savings goal</span>
+                                </span>
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m9 6 6 6-6 6" />
+                                </svg>
+                            </button>
+                        </div>
+                    </section>
+
+                    <section class="action-group">
+                        <h2>Money in</h2>
+                        <div class="transaction-actions">
+                            <button type="button" class="summary-card" data-action="income" aria-haspopup="dialog">
+                                <span class="summary-icon mint">
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M12 3v11m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+                                    </svg>
+                                </span>
+                                <span class="action-copy">
+                                    <strong>Income</strong>
+                                    <span>Freelance work, sales and other income</span>
+                                </span>
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m9 6 6 6-6 6" />
+                                </svg>
+                            </button>
+                            <button type="button" class="summary-card" data-action="payroll" aria-haspopup="dialog">
+                                <span class="summary-icon">
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="2.5" y="7" width="19" height="13.5" rx="2" />
+                                        <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12a24 24 0 0 0 18 0m-9 1v2" />
+                                    </svg>
+                                </span>
+                                <span class="action-copy">
+                                    <strong>Salary</strong>
+                                    <span>Record a payroll deposit</span>
+                                </span>
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="m9 6 6 6-6 6" />
+                                </svg>
+                            </button>
+                        </div>
+                    </section>
+                </main>
+
+                <!-- Footer -->
+                <footer class="footer">
+                    <span>iSave Database Management System</span>
+                    <span>Simple. Organized. Secure.</span>
+                </footer>
+            </div>
+        </div>
+
+        <!-- Transfer money between accounts -->
+        <div class="modal-overlay" id="transactionModal" hidden>
+            <div
+                class="transaction-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="transactionModalTitle"
+            >
+                <div class="modal-header">
+                    <div>
+                        <h2 id="transactionModalTitle">Bank Transfer</h2>
+                        <p>Move money between your registered accounts.</p>
+                    </div>
+                    <button type="button" class="modal-close" id="closeTransactionModal" aria-label="Close">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="20"
+                            height="20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <form id="transactionForm" class="transaction-form">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <div class="date-label-row">
+                                <label for="transactionDate">Date</label>
+                                <label class="toggle">
+                                    <input type="checkbox" id="todayDateToggle" checked />
+                                    <span class="toggle-track" aria-hidden="true"></span>
+                                    Today
+                                </label>
+                            </div>
+                            <input type="date" id="transactionDate" class="input" required disabled />
+                            <p class="field-hint" id="dateHint">Using today's date.</p>
+                        </div>
+                        <div class="form-group">
+                            <label for="sender">Sender</label>
+                            <input id="sender" class="input" type="text" role="combobox" aria-expanded="false"
+                                aria-autocomplete="list" autocomplete="off" placeholder="Select a sender bank" required />
+                        </div>
+                        <div class="form-group">
+                            <label for="receiver">Receiver</label>
+                            <input id="receiver" class="input" type="text" role="combobox" aria-expanded="false"
+                                aria-autocomplete="list" autocomplete="off" placeholder="Select a receiver bank" required />
+                        </div>
+                        <div class="form-group">
+                            <label for="amount">Amount</label>
+                            <div class="amount-field">
+                                <span aria-hidden="true">₱</span>
+                                <input
+                                    type="text"
+                                    id="amount"
+                                    class="input"
+                                    data-money
+                                    required
+                                    placeholder="0.00"
+                                    inputmode="decimal"
+                                />
+                            </div>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="transactionType">Transaction type</label>
+                            <select id="transactionType" class="input" disabled>
+                                <option value="Bank Transfer">Bank transfer</option>
+                            </select>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="purpose">Purpose / definition</label>
+                            <textarea
+                                id="purpose"
+                                required
+                                maxlength="2000"
+                                class="input"
+                                rows="3"
+                                placeholder="What was this transaction for?"
+                            ></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="button button-secondary" id="cancelTransaction">
+                            Cancel
+                        </button>
+                        <button type="submit" class="button button-primary" id="saveTransactionBtn">
+                            Save transaction
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Record an expense -->
+        <div class="modal-overlay" id="expensesModal" hidden>
+            <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="expensesTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="expensesTitle">Expenses</h2>
+                        <p>Record an expense and how it was paid.</p>
+                    </div>
+                    <button type="button" class="modal-close" id="closeExpensesModal" aria-label="Close">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="20"
+                            height="20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <form id="expensesForm" class="transaction-form">
+                    <div class="form-body expense-form-body">
+                        <!-- Daily expense settings -->
+                        <div class="expense-toggle-row full-width">
+                            <label class="toggle">
+                                <input type="checkbox" id="dailyExpensesToggle" />
+                                <span class="toggle-track" aria-hidden="true"></span>
+                                Daily Expenses
+                            </label>
+                            <span class="field-hint" id="dailyExpensesState" aria-live="polite">Off</span>
+                        </div>
+                        <div class="form-group">
+                            <label for="expenseAmount">Amount</label>
+                            <div class="amount-field">
+                                <span aria-hidden="true">₱</span>
+                                <input
+                                    id="expenseAmount"
+                                    class="input"
+                                    type="text"
+                                    data-money
+                                    inputmode="decimal"
+                                    placeholder="0.00"
+                                    required
+                                />
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="expenseDate">Date</label>
+                            <input id="expenseDate" class="input" type="date" required />
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="expenseCategory">Category</label>
+                            <input
+                                id="expenseCategory"
+                                class="input"
+                                type="text"
+                                role="combobox"
+                                aria-expanded="false"
+                                aria-autocomplete="list"
+                                autocomplete="off"
+                                maxlength="100"
+                                placeholder="Search categories"
+                                required
+                            />
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="expenseName">Vendor Name</label>
+                            <input
+                                id="expenseName"
+                                class="input"
+                                type="text"
+                                maxlength="120"
+                                placeholder="e.g. Groceries, Internet bill"
+                                required
+                            />
+                        </div>
+
+                        <!-- Payment source and notes -->
+                        <div class="expense-toggle-row full-width">
+                            <label class="toggle">
+                                <input type="checkbox" id="expensePaymentSourceToggle" />
+                                <span class="toggle-track" aria-hidden="true"></span>
+                                Payment Source
+                            </label>
+                            <span class="field-hint" id="expensePaymentSourceState" aria-live="polite">
+                                Cash
+                            </span>
+                        </div>
+                        <div class="form-group full-width" id="expenseBankGroup" hidden>
+                            <label for="expenseBank">Select Bank / E-Wallet</label>
+                            <select id="expenseBank" class="input" required></select>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="expenseNotes">
+                                Notes
+                                <span class="field-hint">(optional)</span>
+                            </label>
+                            <textarea
+                                id="expenseNotes"
+                                class="input"
+                                rows="3"
+                                maxlength="2000"
+                                placeholder="Additional information about this expense"
+                            ></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="button button-secondary" id="cancelExpenses">
+                            Cancel
+                        </button>
+                        <button type="submit" class="button button-primary" id="saveExpenses">
+                            Save expense
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Record a payroll deposit -->
+        <div class="modal-overlay" id="payrollModal" hidden>
+            <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="payrollTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="payrollTitle">Salary</h2>
+                        <p>Record a payroll deposit to one of your accounts.</p>
+                    </div>
+                    <button type="button" class="modal-close" id="closePayrollModal" aria-label="Close">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="20"
+                            height="20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <form id="payrollForm" class="transaction-form">
+                    <div class="form-body type-form-body">
+                        <div class="form-group full-width">
+                            <label for="payrollDate">Payroll date</label>
+                            <input id="payrollDate" class="input" type="date" required />
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="payrollCutoff">Payroll cutoff</label>
+                            <input
+                                id="payrollCutoff"
+                                class="input"
+                                type="text"
+                                role="combobox"
+                                aria-expanded="false"
+                                aria-autocomplete="list"
+                                autocomplete="off"
+                                placeholder="Select 1st or 2nd"
+                                required
+                            />
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="payrollAmount">Amount</label>
+                            <div class="amount-field">
+                                <span aria-hidden="true">₱</span>
+                                <input
+                                    id="payrollAmount"
+                                    class="input"
+                                    type="text"
+                                    data-money
+                                    inputmode="decimal"
+                                    placeholder="0.00"
+                                    required
+                                />
+                            </div>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="payrollBank">Bank / E-Wallet</label>
+                            <select id="payrollBank" class="input" required></select>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="button button-secondary" id="cancelPayroll">
+                            Cancel
+                        </button>
+                        <button type="submit" class="button button-primary" id="savePayroll">
+                            Save salary
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Record a loan payment -->
+        <div class="modal-overlay" id="loanPaymentModal" hidden>
+            <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="loanPaymentTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="loanPaymentTitle">Pay Loan</h2>
+                        <p>Record a payment toward your loan.</p>
+                    </div>
+                    <button type="button" class="modal-close" id="closeLoanPayment" aria-label="Close">
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="20"
+                            height="20"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <form id="loanPaymentForm" class="transaction-form">
+                    <div class="form-body loan-payment-fields">
+                        <!-- Payment date, account and loan -->
+                        <div class="form-group">
+                            <div class="date-label-row">
+                                <label for="loanPaymentDate">Date</label>
+                                <label class="toggle">
+                                    <input type="checkbox" id="loanPaymentTodayToggle" checked />
+                                    <span class="toggle-track" aria-hidden="true"></span>
+                                    Today
+                                </label>
+                            </div>
+                            <input id="loanPaymentDate" class="input" type="date" disabled required />
+                            <p class="field-hint" id="loanPaymentDateHint">Using today's date.</p>
+                        </div>
+                        <div class="form-group">
+                            <label for="payInAccount">Pay In</label>
+                            <select id="payInAccount" class="input" required></select>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="paymentLoanSelect">Vendor</label>
+                            <select id="paymentLoanSelect" class="input" required></select>
+                        </div>
+                        <div class="form-group" id="paymentMonthGroup">
+                            <label for="paymentMonthSelect">Month of Payment</label>
+                            <select id="paymentMonthSelect" class="input" required></select>
+                        </div>
+
+                        <!-- Payment amount and remaining balance -->
+                        <div class="form-group">
+                            <div class="date-label-row">
+                                <label for="loanPaymentAmount">Amount</label>
+                                <label class="toggle">
+                                    <input type="checkbox" id="autoPaymentToggle" />
+                                    <span class="toggle-track" aria-hidden="true"></span>
+                                    Use amount due
+                                </label>
+                            </div>
+                            <div class="amount-field">
+                                <span aria-hidden="true">₱</span>
+                                <input
+                                    id="loanPaymentAmount"
+                                    class="input"
+                                    type="text"
+                                    data-money
+                                    inputmode="decimal"
+                                    required
+                                />
+                            </div>
+                            <p class="field-hint" id="paymentAmountHint"></p>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="paymentLoanBalance">Remaining loan balance</label>
+                            <input id="paymentLoanBalance" class="input" disabled />
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="loanAdjustment">Penalty / Adjustment</label>
+                            <input id="loanAdjustment" class="input" value="₱0.00" disabled />
+                            <p class="field-hint">
+                                No adjustment is applied. Payments reduce the loan by the amount paid.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="button button-secondary" id="cancelLoanPayment">
+                            Back
+                        </button>
+                        <button type="submit" class="button button-primary" id="proceedLoanPayment">
+                            Record Payment
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="withdrawModal" hidden>
+            <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="withdrawTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="withdrawTitle">Withdraw</h2>
+                        <p id="withdrawCaption">Record cash taken out of a registered account.</p>
+                    </div>
+                    <button type="button" class="modal-close" aria-label="Close">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <form id="withdrawForm" class="transaction-form">
+                    <div class="form-body">
+                        <div class="form-group full-width">
+                            <label for="withdrawAccount">Withdraw from</label>
+                            <select id="withdrawAccount" class="input" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="withdrawDate">Date</label>
+                            <input id="withdrawDate" class="input" type="date" required />
+                        </div>
+                        <div class="form-group">
+                            <label for="withdrawMethod">Withdrawal method</label>
+                            <input class="input" id="withdrawMethod" type="text" role="combobox" aria-expanded="false"
+                                aria-autocomplete="list" autocomplete="off" required />
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="withdrawLocation">Location <span class="field-hint">(optional)</span></label>
+                            <input id="withdrawLocation" class="input" type="text" maxlength="120" />
+                        </div>
+                        <div class="form-group">
+                            <label for="withdrawAmount">Cash withdrawn</label>
+                            <div class="amount-field">
+                                <span aria-hidden="true">₱</span>
+                                <input id="withdrawAmount" class="input" type="text" data-money inputmode="decimal" placeholder="0.00" required />
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="withdrawFee">Withdrawal fee <span class="field-hint">(optional)</span></label>
+                            <div class="amount-field">
+                                <span aria-hidden="true">₱</span>
+                                <input id="withdrawFee" class="input" type="text" data-money inputmode="decimal" placeholder="0.00" />
+                            </div>
+                        </div>
+                        <div class="withdraw-estimate" aria-live="polite">
+                            <div class="calendar-detail">
+                                <span>Total deducted</span>
+                                <strong id="withdrawTotal"></strong>
+                            </div>
+                            <div class="calendar-detail">
+                                <span>Balance after withdrawal</span>
+                                <strong id="withdrawBalance"></strong>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="button button-secondary">Cancel</button>
+                        <button type="submit" class="button button-primary">Save withdrawal</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="incomeModal" hidden>
+            <div class="transaction-modal" role="dialog" aria-modal="true" aria-labelledby="incomeTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="incomeTitle">Income</h2>
+                        <p id="incomeCaption">Record income other than your regular salary.</p>
+                    </div>
+                    <button type="button" class="modal-close" aria-label="Close">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <form id="incomeForm" class="transaction-form">
+                    <div class="form-body">
+                        <div class="form-group full-width">
+                            <label for="incomeSource">Income source</label>
+                            <input class="input" id="incomeSource" type="text" role="combobox" aria-expanded="false"
+                                aria-autocomplete="list" autocomplete="off" required />
+                        </div>
+                        <div class="form-group">
+                            <label for="incomeAmount">Amount</label>
+                            <div class="amount-field">
+                                <span aria-hidden="true">₱</span>
+                                <input id="incomeAmount" class="input" type="text" data-money inputmode="decimal" placeholder="0.00" required />
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="incomeDate">Date received</label>
+                            <input id="incomeDate" class="input" type="date" required />
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="incomeAccount">Received in</label>
+                            <select id="incomeAccount" class="input" required></select>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="incomeFrom">Received from <span class="field-hint">(optional)</span></label>
+                            <input id="incomeFrom" class="input" type="text" maxlength="120" />
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="incomeNotes">Notes <span class="field-hint">(optional)</span></label>
+                            <textarea id="incomeNotes" class="input" maxlength="2000"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="button button-secondary">Cancel</button>
+                        <button type="submit" class="button button-primary">Save income</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Monthly bills, loans and savings goals -->
+        <div class="modal-overlay" id="pickerModal" hidden>
+            <div class="transaction-modal calendar-dialog payment-picker" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="pickerTitle"></h2>
+                        <p id="pickerCaption"></p>
+                    </div>
+                    <button type="button" class="modal-close" aria-label="Close">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <div id="paymentTabs" class="profile-tabs" role="tablist" aria-label="Payment type">
+                    <button type="button" id="billsTab" role="tab" aria-controls="paymentList" aria-selected="true">
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21V3ZM9 8h6M9 12h4" />
+                        </svg>
+                        Monthly Bills
+                    </button>
+                    <button type="button" id="loansTab" role="tab" aria-controls="paymentList" aria-selected="false" tabindex="-1">
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 10h18M5 10V7l7-4 7 4v3M5 10v9m4-9v9m6-9v9m4-9v9M3 21h18" />
+                        </svg>
+                        Loans
+                    </button>
+                </div>
+                <div class="transaction-form">
+                    <div class="form-body" id="paymentList">
+                        <div class="payment-filter">
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="10" cy="10" r="7" />
+                                <path d="m15.5 15.5 5 5" />
+                            </svg>
+                            <input class="input" type="search" id="paymentSearch" />
+                        </div>
+                        <div class="list-head">
+                            <span id="listLabel"></span>
+                            <span id="amountLabel"></span>
+                        </div>
+                        <div id="paymentRows"></div>
+                        <div id="paymentEmpty" class="payment-empty" hidden>
+                            <div class="summary-icon"></div>
+                            <h3></h3>
+                            <p></p>
+                            <a class="button button-primary"></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <template id="paymentRow">
+            <button type="button" class="calendar-row">
+                <span class="calendar-row-label"><b></b><small></small></span>
+                <strong></strong>
+                <span class="row-arrow">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m9 6 6 6-6 6" />
+                    </svg>
+                </span>
+            </button>
+        </template>
+
+        <template id="goalProgress">
+            <div class="progress-track"><div class="progress-fill"></div></div>
+            <div class="goal-caption"><span></span><b></b></div>
+        </template>
+
+        <div class="modal-overlay" id="paymentModal" hidden>
+            <div class="transaction-modal calendar-dialog" role="dialog" aria-modal="true" aria-labelledby="paymentTitle">
+                <div class="modal-header">
+                    <div>
+                        <h2 id="paymentTitle"></h2>
+                        <p id="paymentCaption"></p>
+                    </div>
+                    <button type="button" class="modal-close" aria-label="Close">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <form id="paymentForm" class="transaction-form">
+                    <div class="form-body">
+                        <div id="paymentDetails"></div>
+                        <div class="calendar-detail" id="goalAmountRow" hidden>
+                            <label for="goalAmountDue">Amount (₱)</label>
+                            <input class="input" id="goalAmountDue" type="text" data-money inputmode="decimal" required />
+                        </div>
+                        <div class="form-group" id="billDateGroup">
+                            <label for="billPaymentDate">Payment date</label>
+                            <input id="billPaymentDate" class="input" type="date" required />
+                        </div>
+                        <div class="expense-toggle-row goal-payment-source" id="goalSourceRow" hidden>
+                            <label class="toggle">
+                                <input type="checkbox" id="goalPaymentSourceToggle" />
+                                <span class="toggle-track" aria-hidden="true"></span>
+                                Payment Source
+                            </label>
+                            <span class="field-hint" id="goalSourceState"></span>
+                        </div>
+                        <div class="form-group" id="paymentAccountGroup">
+                            <label for="paymentAccount">Payment source</label>
+                            <select id="paymentAccount" class="input" required></select>
+                        </div>
+                        <div class="form-group" id="billAmountGroup" hidden>
+                            <label for="billPaymentAmount">Payment amount (₱)</label>
+                            <input class="input" id="billPaymentAmount" type="text" data-money inputmode="decimal" required />
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="button button-secondary">Back</button>
+                        <button type="submit" class="button button-primary">Mark as paid</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Supabase client and shared functions -->
+        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+        <script src="../UniversalJS.js"></script>
+        <script src="../UserProfile.js"></script>
+        <script src="TransactionPreview.js"></script>
+        <script src="AddTransactionJS.js"></script>
+    </body>
+</html>

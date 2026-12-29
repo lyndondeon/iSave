@@ -1,4 +1,11 @@
 # iSave
+
+## v1.3.0 Add Transaction preview
+
+Sign in and select **Add Transaction** in the sidebar. The seven shortcuts use sample accounts, bills, loans and goals. Changes stay in memory and reset on reload. Open `AddTransaction/AddTransaction.html?preview=empty` to check the single-account and empty payment screens.
+
+**View history** opens the existing Transactions page. Its forms and the Dashboard forms still use real records. No database migration is needed for this preview.
+
 # Database migrations
 
 For v1.2.0, apply [Plans and archives](supabase/migrations/20261221164630_plans_and_archives.sql) after the expense update if it is missing from the migration history. The migration keeps existing loan statuses and does not generate historical closing transactions.
