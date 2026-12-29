@@ -77,16 +77,23 @@ async function loadTransactionAccounts(userId) {
 function checkTransactionEntry(entry, accounts) {
     const { type, accountId, amount, fee = 0, item } = entry;
     if (!Number.isSafeInteger(amount) || amount <= 0) return "Enter a positive amount.";
-    if (!Number.isSafeInteger(fee) || fee < 0) return "Enter a valid withdrawal fee.";
-    if (type === "transaction" && (accountId === entry.receiverId ||
-        !accounts.some(account => account.id === entry.receiverId))) {
-        return "Choose two different registered accounts.";
+    if (!Number.isSafeInteger(fee) || fee < 0) {
+        return type === "deposit" ? "Enter a valid deposit fee." : "Enter a valid withdrawal fee.";
     }
-    if (accountId || ["transaction", "withdraw", "loans", "payroll"].includes(type)) {
+    if (type === "transaction" && (accountId === entry.receiverId ||
+        !accounts.some(account => account.id === entry.receiverId && !account.cash))) {
+        return "Choose two different banks or e-wallets. Use Withdraw/Deposit for cash.";
+    }
+    if (accountId || ["transaction", "withdraw", "deposit", "loans", "payroll"].includes(type)) {
         const selected = accounts.find(account => account.id === accountId);
         if (!selected) return "Choose a registered account.";
-        if (type === "withdraw" && selected.cash) return "Choose a bank or e-wallet to withdraw from.";
-        if (type !== "income" && type !== "payroll" && amount + fee > selected.balance) {
+        if (selected.cash && ["transaction", "withdraw", "deposit"].includes(type)) {
+            return "Choose a bank or e-wallet.";
+        }
+        if (type === "deposit") {
+            const cash = accounts.find(account => account.cash);
+            if (cash && amount + fee > cash.balance) return "Insufficient cash for the deposit and fee.";
+        } else if (type !== "income" && type !== "payroll" && amount + fee > selected.balance) {
             return "The selected account has insufficient funds.";
         }
     }
@@ -123,7 +130,8 @@ function transactionRequest(entry, operationId) {
                 ...request, p_source: entry.source, p_received_from: entry.payer || null, p_notes: entry.notes || null
             }];
         case "withdraw":
-            return ["record_withdrawal", {
+        case "deposit":
+            return [type === "deposit" ? "record_deposit" : "record_withdrawal", {
                 ...request, p_method: entry.method, p_location: entry.location || null, p_fee: entry.fee / 100
             }];
         case "loans":

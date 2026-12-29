@@ -736,6 +736,9 @@ function getTransactionTitle(transaction) {
         if (transaction.Category === "Withdrawal") {
             return transaction.Sender ? `Withdraw from ${transaction.Sender}` : name || "Withdrawal";
         }
+        if (transaction.Category === "Deposit") {
+            return transaction.Reciever ? `Deposit to ${transaction.Reciever}` : name || "Deposit";
+        }
         return transaction.Reciever ? `Transfer to ${transaction.Reciever}` : "Bank Transfer";
     }
     if (type === "opening") {
@@ -773,7 +776,9 @@ function getTransactionTitle(transaction) {
 function getTransactionCategory(transaction) {
     const type = transactionDisplayType(transaction);
     if (type === "closure" || type === "savings") return transaction.Category;
-    if (type === "transfer") return transaction.Category === "Withdrawal" ? "Withdrawal" : "Bank Transfer";
+    if (type === "transfer") {
+        return ["Withdrawal", "Deposit"].includes(transaction.Category) ? transaction.Category : "Bank Transfer";
+    }
     if (type === "proceeds") return "Loan Proceeds";
     if (type === "registration") return isBillRegistration(transaction) ? "Bill Registration" : "Existing Loan";
     if (type === "opening") return "Opening Balance";
@@ -838,7 +843,7 @@ function showTransactionDetails(transaction, accounts) {
     target.replaceChildren();
     for (const column of TRANSACTION_COLUMNS) {
         if (!column.value) continue;
-        if (column.className === "cell-amount" && transaction.Category === "Withdrawal" && transaction.Purpose) {
+        if (column.className === "cell-amount" && ["Withdrawal", "Deposit"].includes(transaction.Category) && transaction.Purpose) {
             const method = document.createElement("div");
             method.className = "transaction-detail-row";
             method.append(createTextElement("strong", "Method"), createTextElement("span", transaction.Purpose));
@@ -1472,7 +1477,13 @@ function setupTransactionModal(userId, openLoanPayment, refreshAfterSave) {
         updateDateField();
         showDialog(modal);
         try {
-            transferAccounts = await getRegisteredAccounts();
+            transferAccounts = (await getRegisteredAccounts()).filter(account => !isCashAccount(account));
+            if (transferAccounts.length < 2) {
+                closeModal();
+                await showMessage("info", "Two accounts required",
+                    "Choose two registered banks or e-wallets for a transfer. For cash, use Withdraw/Deposit in Add Transaction.");
+                return;
+            }
             populateBankSelect(senderSelect, transferAccounts, "Select a sender bank");
             populateBankSelect(receiverSelect, transferAccounts, "Select a receiver bank");
             senderSelect.focus();

@@ -82,7 +82,8 @@ async function setupTransactionsPage() {
                     [item.PaymentSource, item.Sender, item.Reciever].includes("Cash");
                 const toCash = cashAccountId && item.DestinationBankAccountID === cashAccountId;
                 if (source.value === "cash" && !fromCash && !toCash) return false;
-                if (source.value === "bank" && (!item.BankAccountID || (fromCash && !item.DestinationBankAccountID))) return false;
+                const hasBank = (item.BankAccountID && !fromCash) || (item.DestinationBankAccountID && !toCash);
+                if (source.value === "bank" && !hasBank) return false;
                 if (source.value === "bank" && account.value !== "all" && item.BankAccountID !== account.value &&
                     item.DestinationBankAccountID !== account.value) return false;
                 if (!matchesDate(date, today, monday)) return false;

@@ -268,8 +268,8 @@
                                     </svg>
                                 </span>
                                 <span class="action-copy">
-                                    <strong>Withdraw</strong>
-                                    <span>Take cash out of an account</span>
+                                    <strong>Withdraw/Deposit</strong>
+                                    <span>Move cash in or out of an account</span>
                                 </span>
                                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
                                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -770,6 +770,14 @@
                 </div>
                 <form id="withdrawForm" class="transaction-form">
                     <div class="form-body">
+                        <div class="expense-toggle-row">
+                            <label class="toggle">
+                                <input type="checkbox" id="depositToggle" aria-describedby="depositState" />
+                                <span class="toggle-track" aria-hidden="true"></span>
+                                Deposit
+                            </label>
+                            <span class="field-hint" id="depositState" aria-live="polite">Off</span>
+                        </div>
                         <div class="form-group full-width">
                             <label for="withdrawAccount">Withdraw from</label>
                             <select id="withdrawAccount" class="input" required></select>
@@ -795,7 +803,7 @@
                             </div>
                         </div>
                         <div class="form-group">
-                            <label for="withdrawFee">Withdrawal fee <span class="field-hint">(optional)</span></label>
+                            <label for="withdrawFee"><span id="cashFeeLabel">Withdrawal fee</span> <span class="field-hint">(optional)</span></label>
                             <div class="amount-field">
                                 <span aria-hidden="true">₱</span>
                                 <input id="withdrawFee" class="input" type="text" data-money inputmode="decimal" placeholder="0.00" />
@@ -803,12 +811,16 @@
                         </div>
                         <div class="withdraw-estimate" aria-live="polite">
                             <div class="calendar-detail">
-                                <span>Total deducted</span>
+                                <span id="cashTotalLabel">Total deducted</span>
                                 <strong id="withdrawTotal"></strong>
                             </div>
                             <div class="calendar-detail">
-                                <span>Balance after withdrawal</span>
+                                <span id="cashBalanceLabel">Balance after withdrawal</span>
                                 <strong id="withdrawBalance"></strong>
+                            </div>
+                            <div class="calendar-detail" id="cashRemainingRow" hidden>
+                                <span>Cash after deposit</span>
+                                <strong id="cashRemaining"></strong>
                             </div>
                         </div>
                     </div>

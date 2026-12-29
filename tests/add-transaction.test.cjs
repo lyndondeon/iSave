@@ -85,6 +85,45 @@ test("Cash is opt-in and stays distinct from a bank with the same nickname", () 
     assert.equal(app.isCashAccount({ Name: "Cash" }), false);
 });
 
+test("Bank Transfer rejects cash on either side and still accepts two banks", () => {
+    const accounts = [{ id: "wallet", cash: true, balance: 1000 }, { id: "a", balance: 1000 }, { id: "b", balance: 0 }];
+    const transfer = (accountId, receiverId) => app.checkTransactionEntry({
+        type: "transaction", amount: 100, accountId, receiverId
+    }, accounts);
+    assert.ok(transfer("wallet", "a"));
+    assert.ok(transfer("a", "wallet"));
+    assert.equal(transfer("a", "b"), null);
+});
+
+test("Withdraw is the default and Deposit checks cash plus fees instead of the receiving balance", () => {
+    const toggle = read("AddTransaction/AddTransaction.html").match(/<input[^>]+id="depositToggle"[^>]*>/)[0];
+    assert.doesNotMatch(toggle, /checked/);
+    const bank = { id: "bank", balance: 0 };
+    const accounts = [bank, { id: "cash", cash: true, balance: 1010 }];
+    const deposit = { type: "deposit", accountId: "bank", amount: 1000, fee: 10, method: "Cash-in agent", date: today };
+    assert.equal(app.checkTransactionEntry(deposit, accounts), null);
+    assert.equal(app.checkTransactionEntry(deposit, [bank]), null);
+    assert.match(app.checkTransactionEntry({ ...deposit, fee: 11 }, accounts), /Insufficient cash/);
+    assert.match(app.checkTransactionEntry({ ...deposit, accountId: "cash" }, accounts), /bank or e-wallet/);
+    assert.match(app.checkTransactionEntry({ ...deposit, type: "withdraw" }, accounts), /insufficient/);
+    const [name, params] = app.transactionRequest(deposit, "retry");
+    assert.equal(name, "record_deposit");
+    assert.equal(params.p_bank_account_id, "bank");
+    assert.equal(params.p_fee, 0.1);
+    assert.equal(params.p_operation_id, "retry");
+});
+
+test("deposits show cash going to the bank without counting the principal as income", () => {
+    const row = { Type: "Transfer", Category: "Deposit", Sender: "Cash", Reciever: "Payroll", Amount: 500 };
+    assert.equal(app.getTransactionTitle(row), "Deposit to Payroll");
+    assert.equal(app.getTransactionCategory(row), "Deposit");
+    assert.equal(app.getTransactionPaymentSource(row, new Map()), "Cash → Payroll");
+    assert.equal(app.formatTransactionAmount(row), "⇄ ₱500.00");
+    const totals = app.getTransactionTotals([row, { Type: "Expenses", Category: "Deposit Fee", Amount: 5 }]);
+    assert.equal(totals.income, 0);
+    assert.equal(totals.net, -5);
+});
+
 test("tracked cash has one account ID for payments and cannot withdraw from itself", () => {
     const accounts = [{ id: "wallet", balance: 1000, cash: true }];
     const entry = { accountId: "wallet", cash: true, amount: 1000, date: today, item: { id: "item", due: today } };

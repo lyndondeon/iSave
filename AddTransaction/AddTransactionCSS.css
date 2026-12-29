@@ -138,7 +138,7 @@
     margin-block: 1px;
 }
 
-/* Withdrawal and payment forms */
+/* Withdraw/Deposit and payment forms */
 .modal-overlay .calendar-dialog {
     position: relative;
     display: flex;
@@ -167,6 +167,10 @@
 .withdraw-estimate .calendar-detail {
     padding: 0;
     font-size: 13px;
+}
+
+.withdraw-estimate .calendar-detail[hidden] {
+    display: none;
 }
 
 .withdraw-estimate .calendar-detail + .calendar-detail {

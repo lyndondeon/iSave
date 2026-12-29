@@ -49,7 +49,7 @@ async function setupTransactionActions(page, userId) {
     async function refreshAccounts() {
         accounts = await loadTransactionAccounts(userId);
         cashAccount = accounts.find(account => account.cash);
-        bankOptions.items = accounts.map(account => account.name);
+        bankOptions.items = accounts.filter(account => !account.cash).map(account => account.name);
         const total = accounts.reduce((sum, account) => sum + account.balance, 0);
         byId("totalBalance").textContent = money(total).replace("₱", "₱\u200a");
         byId("accountCount").textContent = accounts.length === 1 ? "1 account" : "Across " + accounts.length + " accounts";
@@ -85,7 +85,9 @@ async function setupTransactionActions(page, userId) {
     dropdown("receiver", bankOptions);
     dropdown("expenseCategory", expenseCategories);
     dropdown("payrollCutoff", { label: "Payroll cutoff", items: ["1st", "2nd"] });
-    dropdown("withdrawMethod", { label: "Withdrawal method", items: ["ATM", "Over the counter", "Cash-out agent"] });
+    const depositToggle = byId("depositToggle");
+    const methodOptions = { label: "", items: [] };
+    dropdown("withdrawMethod", methodOptions);
     dropdown("incomeSource", {
         label: "Income sources",
         items: ["Freelance work", "Business sales", "Interest", "Dividends", "Gifts", "Other income"]
@@ -157,11 +159,11 @@ async function setupTransactionActions(page, userId) {
                 showPicker(action);
                 return;
             }
-            if (action === "transaction" && accounts.length < 2) {
+            if (action === "transaction" && bankOptions.items.length < 2) {
                 showPicker(action);
                 return;
             }
-            if ((action === "withdraw" && !accounts.some(account => !account.cash)) ||
+            if ((action === "withdraw" && !bankOptions.items.length) ||
                 (action === "payroll" && !accounts.length)) {
                 await showMessage("info", "Account required", "Add a bank or e-wallet on the Banks page first.");
                 return;
@@ -179,7 +181,7 @@ async function setupTransactionActions(page, userId) {
                     break;
                 case "withdraw":
                     accountOptions("withdrawAccount");
-                    updateWithdrawal();
+                    updateCashMode();
                     break;
                 case "income":
                     accountOptions("incomeAccount", false, true);
@@ -227,19 +229,56 @@ async function setupTransactionActions(page, userId) {
         byId("expenseBankGroup").hidden = byId("expenseBank").disabled = !bank;
     }
 
-    function updateWithdrawal() {
+    function updateCashMode() {
+        const deposit = depositToggle.checked;
+        byId("depositState").textContent = deposit ? "On" : "Off";
+        byId("withdrawTitle").textContent = deposit ? "Deposit" : "Withdraw";
+        byId("withdrawCaption").textContent = deposit
+            ? (cashAccount ? "Cash covers the deposit and any fee." : "Cash is untracked. Only the receiving balance will change.")
+            : "Record cash taken out of a registered account.";
+        byId("withdrawAccount").labels[0].textContent = deposit ? "Deposit to" : "Withdraw from";
+        byId("withdrawAmount").labels[0].textContent = deposit ? "Cash deposited" : "Cash withdrawn";
+        byId("cashFeeLabel").textContent = deposit ? "Deposit fee" : "Withdrawal fee";
+        byId("cashTotalLabel").textContent = deposit ? "Total cash needed" : "Total deducted";
+        byId("cashBalanceLabel").textContent = deposit ? "Balance after deposit" : "Balance after withdrawal";
+        byId("cashRemainingRow").hidden = !deposit || !cashAccount;
+        byId("withdrawForm").querySelector('button[type="submit"]').textContent =
+            deposit ? "Save deposit" : "Save withdrawal";
+
+        methodOptions.label = deposit ? "Deposit method" : "Withdrawal method";
+        methodOptions.items = deposit
+            ? ["Cash deposit machine", "Over the counter", "Cash-in agent"]
+            : ["ATM", "Over the counter", "Cash-out agent"];
+        const method = byId("withdrawMethod");
+        method.labels[0].textContent = methodOptions.label;
+        method.placeholder = "Select a " + methodOptions.label.toLowerCase();
+        const list = byId("withdrawMethodOptions");
+        list.setAttribute("aria-label", methodOptions.label);
+        list.replaceChildren();
+        for (const field of [method, byId("withdrawFee")]) {
+            field.value = "";
+            field.setCustomValidity("");
+        }
+        updateCashEstimate();
+    }
+
+    function updateCashEstimate() {
         const account = accounts.find(entry => entry.id === byId("withdrawAccount").value);
         const cash = amount("withdrawAmount");
         const fee = getValue("withdrawFee") ? amount("withdrawFee") : 0;
         const valid = account && cash !== null && fee !== null;
         byId("withdrawTotal").textContent = valid ? money(cash + fee) : "—";
-        byId("withdrawBalance").textContent = valid ? money(account.balance - cash - fee) : "—";
+        byId("withdrawBalance").textContent = valid
+            ? money(depositToggle.checked ? account.balance + cash : account.balance - cash - fee) : "—";
+        byId("cashRemaining").textContent = valid && depositToggle.checked && cashAccount
+            ? money(cashAccount.balance - cash - fee) : "—";
     }
 
     byId("todayDateToggle").addEventListener("change", updateTransferDate);
     byId("dailyExpensesToggle").addEventListener("change", updateDailyExpenses);
     byId("expensePaymentSourceToggle").addEventListener("change", updateExpenseSource);
-    byId("withdrawForm").addEventListener("input", updateWithdrawal);
+    depositToggle.addEventListener("change", updateCashMode);
+    byId("withdrawForm").addEventListener("input", updateCashEstimate);
 
     // Pay Bills and Plans and Goals use the same searchable list.
     const tabs = byId("paymentTabs");
@@ -334,7 +373,7 @@ async function setupTransactionActions(page, userId) {
             const icon = listType === "loans" ? byId("loansTab").querySelector("svg") :
                 rowIcon(listType).querySelector("svg");
             emptyState.querySelector(".summary-icon").replaceChildren(icon.cloneNode(true));
-            emptyState.querySelector("h3").textContent = listType === "transaction" && !accounts.length
+            emptyState.querySelector("h3").textContent = listType === "transaction" && !bankOptions.items.length
                 ? "Add your accounts" : info.heading;
             emptyState.querySelector("p").textContent = info.message;
             const link = emptyState.querySelector("a");
@@ -541,7 +580,8 @@ async function setupTransactionActions(page, userId) {
                 };
             case "withdrawForm":
                 return {
-                    type: "withdraw", date: getValue("withdrawDate"), amount: amount("withdrawAmount"),
+                    type: depositToggle.checked ? "deposit" : "withdraw",
+                    date: getValue("withdrawDate"), amount: amount("withdrawAmount"),
                     accountId: account("withdrawAccount"), method: getValue("withdrawMethod"),
                     location: getValue("withdrawLocation"), fee: getValue("withdrawFee") ? amount("withdrawFee") : 0
                 };
