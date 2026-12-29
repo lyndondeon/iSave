@@ -202,7 +202,7 @@
                 </header>
 
                 <main class="main-content" id="addTransactionPage" inert>
-                    <section class="overview" aria-label="Preview balance">
+                    <section class="overview" aria-label="Account balance">
                         <div class="overview-balance">
                             <span>
                                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
@@ -781,7 +781,7 @@
                         <div class="form-group">
                             <label for="withdrawMethod">Withdrawal method</label>
                             <input class="input" id="withdrawMethod" type="text" role="combobox" aria-expanded="false"
-                                aria-autocomplete="list" autocomplete="off" required />
+                                aria-autocomplete="list" autocomplete="off" placeholder="Select a withdrawal method" required />
                         </div>
                         <div class="form-group full-width">
                             <label for="withdrawLocation">Location <span class="field-hint">(optional)</span></label>
@@ -839,7 +839,7 @@
                         <div class="form-group full-width">
                             <label for="incomeSource">Income source</label>
                             <input class="input" id="incomeSource" type="text" role="combobox" aria-expanded="false"
-                                aria-autocomplete="list" autocomplete="off" required />
+                                aria-autocomplete="list" autocomplete="off" placeholder="Select an income source" required />
                         </div>
                         <div class="form-group">
                             <label for="incomeAmount">Amount</label>
@@ -1002,7 +1002,8 @@
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <script src="../UniversalJS.js"></script>
         <script src="../UserProfile.js"></script>
-        <script src="TransactionPreview.js"></script>
+        <script src="../PlansAndGoals/GoalSchedule.js"></script>
+        <script src="TransactionData.js"></script>
         <script src="AddTransactionJS.js"></script>
     </body>
 </html>

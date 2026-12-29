@@ -44,6 +44,7 @@ async function setupTransactionsPage() {
         const size = document.getElementById("transactionPageSize");
         let records = [];
         let accounts = new Map();
+        let cashAccountId;
         let page = 1;
 
         // --- Filter the full history before selecting a page ---
@@ -77,9 +78,13 @@ async function setupTransactionsPage() {
                 const paymentSource = getTransactionPaymentSource(item, accounts);
                 if (type.value !== "all" && itemType !== type.value) return false;
                 if (category.value !== "all" && itemCategory !== category.value) return false;
-                if (source.value === "cash" && paymentSource !== "Cash") return false;
-                if (source.value === "bank" && !item.BankAccountID) return false;
-                if (account.value !== "all" && item.BankAccountID !== account.value) return false;
+                const fromCash = item.BankAccountID ? item.BankAccountID === cashAccountId :
+                    [item.PaymentSource, item.Sender, item.Reciever].includes("Cash");
+                const toCash = cashAccountId && item.DestinationBankAccountID === cashAccountId;
+                if (source.value === "cash" && !fromCash && !toCash) return false;
+                if (source.value === "bank" && (!item.BankAccountID || (fromCash && !item.DestinationBankAccountID))) return false;
+                if (source.value === "bank" && account.value !== "all" && item.BankAccountID !== account.value &&
+                    item.DestinationBankAccountID !== account.value) return false;
                 if (!matchesDate(date, today, monday)) return false;
                 if (!query) return true;
 
@@ -150,8 +155,9 @@ async function setupTransactionsPage() {
 
             const selectedAccount = account.value;
             account.replaceChildren(new Option("All accounts", "all"));
-            [...new Set(records.map(item => item.BankAccountID).filter(Boolean))].forEach(id => {
-                if (accounts.has(id)) account.add(new Option(accounts.get(id), id));
+            const ids = records.flatMap(item => [item.BankAccountID, item.DestinationBankAccountID]);
+            [...new Set(ids.filter(Boolean))].forEach(id => {
+                if (id !== cashAccountId && accounts.has(id)) account.add(new Option(accounts.get(id), id));
             });
             restoreChoice(account, selectedAccount);
         }
@@ -160,6 +166,7 @@ async function setupTransactionsPage() {
             const history = await loadTransactionHistory(userId);
             records = history.transactions;
             accounts = history.accounts;
+            cashAccountId = history.cashAccountId;
             renderTransactionSummary(records);
             updateCharts(records);
             refreshFilterChoices();

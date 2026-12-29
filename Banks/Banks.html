@@ -291,6 +291,14 @@
                 <form id="bankForm" class="transaction-form" novalidate>
                     <!-- Account details and initial balance -->
                     <div class="form-body bank-form-body">
+                        <div class="expense-toggle-row">
+                            <label class="toggle">
+                                <input type="checkbox" id="bankCashToggle" aria-describedby="bankCashState" />
+                                <span class="toggle-track" aria-hidden="true"></span>
+                                Cash
+                            </label>
+                            <span id="bankCashState" class="field-hint" aria-live="polite">Off</span>
+                        </div>
                         <div class="form-group full-width">
                             <label for="bankName">Name</label>
                             <input

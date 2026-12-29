@@ -136,6 +136,7 @@ function setupPaymentDialog(userId, afterPayment, loanPayment) {
     }
 
     function addContributionFields(item, accounts) {
+        const cash = accounts.find(isCashAccount);
         const amount = form.querySelector("#goalAmountDue");
         const row = document.createElement("div");
         row.className = "expense-toggle-row goal-payment-source";
@@ -147,14 +148,18 @@ function setupPaymentDialog(userId, afterPayment, loanPayment) {
         const state = createTextElement("span", "Cash", "field-hint");
         state.setAttribute("aria-live", "polite");
         row.append(label, state);
-        dialogBody.appendChild(row);
+        if (!cash) dialogBody.appendChild(row);
 
         const account = document.createElement("select");
         account.add(new Option(accounts.length ? "Select an account" : "No registered accounts", ""));
         for (const bank of accounts) {
             account.add(new Option(bank.Name + " (" + formatPeso(bank.Balance) + ")", bank.BankAccountID));
         }
-        const bankGroup = addField("goalBankAccount", "Select Bank / E-Wallet", account);
+        if (cash) {
+            useBank.checked = true;
+            account.value = cash.BankAccountID;
+        }
+        const bankGroup = addField("goalBankAccount", cash ? "Payment source" : "Select Bank / E-Wallet", account);
         const errorText = createTextElement("p", "", "calendar-payment-error");
         errorText.setAttribute("role", "alert");
         dialogBody.appendChild(errorText);
@@ -183,7 +188,7 @@ function setupPaymentDialog(userId, afterPayment, loanPayment) {
                 p_goal_id: item.goalId,
                 p_due_date: item.key,
                 p_amount: item.total === null ? amount.valueAsNumber : item.total / 100,
-                p_payment_source: bank ? "Bank / E-Wallet" : "Cash",
+                p_payment_source: !bank || account.value === cash?.BankAccountID ? "Cash" : "Bank / E-Wallet",
                 p_bank_account_id: bank ? account.value : null
             };
             if (bank && !payment.p_bank_account_id) return;
@@ -225,7 +230,7 @@ function setupPaymentDialog(userId, afterPayment, loanPayment) {
         const source = document.createElement("select");
         source.required = true;
         source.add(new Option("Select payment source", ""));
-        source.add(new Option("Cash", "cash"));
+        if (!accounts.some(isCashAccount)) source.add(new Option("Cash", "cash"));
         for (const account of accounts) {
             const label = account.Name + " (" + formatPeso(account.Balance) + ")";
             source.add(new Option(label, account.BankAccountID));
@@ -311,7 +316,7 @@ function setupPaymentDialog(userId, afterPayment, loanPayment) {
         const open = button.onclick;
         button.disabled = true;
         try {
-            const accounts = await loadUserRows(userId, "BankAccounts", "BankAccountID,Name,Balance", "BankAccountID");
+            const accounts = await loadUserRows(userId, "BankAccounts", "BankAccountID,Name,Vendor,Balance", "BankAccountID");
             if (!parent.hidden && button.onclick === open) {
                 openPayment(scheduledPayment(item), accounts.sort((a, b) => a.Name.localeCompare(b.Name)));
             }

@@ -13,47 +13,61 @@ async function setupAddTransaction() {
             return;
         }
 
-        showUserInfo(data.session.user);
-        // Keep the preview separate from the live forms on Dashboard and Transactions.
-        const empty = new URLSearchParams(window.location.search).get("preview") === "empty";
-        setupTransactionPreview(page, createTransactionPreview(getTodayDate(), empty));
+        const user = data.session.user;
+        showUserInfo(user);
+        db.auth.onAuthStateChange((event, session) => {
+            if (event === "SIGNED_OUT" || (session && session.user.id !== user.id)) {
+                window.location.replace("../Login/Login.html");
+            }
+        });
+        await setupTransactionActions(page, user.id);
         page.inert = false;
     } catch (error) {
         logError("ADD TRANSACTION", error);
-        await showMessage("error", "Preview unavailable", "Refresh the page to try again.");
+        await showMessage("error", "Add Transaction unavailable", "Refresh the page to try again.");
     }
 }
 
-function setupTransactionPreview(page, preview) {
+async function setupTransactionActions(page, userId) {
     const byId = id => document.getElementById(id);
     const app = page.closest(".app");
-    const accounts = preview.accounts;
-    const accountNames = accounts.map(account => account.name);
     const money = cents => formatPeso(cents / 100);
-    const amount = id => previewAmount(getValue(id));
+    const amount = id => transactionAmount(getValue(id));
     const dropdowns = new Map();
+    let accounts = [];
+    let cashAccount;
+    let choices = {};
     let activeModal;
     let trigger;
     let selectedItem;
     let selectedRow;
     let listType;
+    let operationId;
+    let saving = false;
+    let loading = false;
 
-    function renderBalance() {
+    async function refreshAccounts() {
+        accounts = await loadTransactionAccounts(userId);
+        cashAccount = accounts.find(account => account.cash);
+        bankOptions.items = accounts.map(account => account.name);
         const total = accounts.reduce((sum, account) => sum + account.balance, 0);
         byId("totalBalance").textContent = money(total).replace("₱", "₱\u200a");
-        const count = accounts.length === 1 ? "1 account" : "Across " + accounts.length + " accounts";
-        byId("accountCount").textContent = count + " · Preview";
+        byId("accountCount").textContent = accounts.length === 1 ? "1 account" : "Across " + accounts.length + " accounts";
     }
 
-    function accountOptions(id, preferred, showBalance = true, allowCash = false) {
+    function accountOptions(id, showBalance = true, allowCash = false) {
         const select = byId(id);
-        select.replaceChildren();
-        if (allowCash) select.add(new Option("Cash", "Cash"));
-        for (const account of accounts) {
+        const options = id === "expenseBank" || id === "withdrawAccount"
+            ? accounts.filter(account => !account.cash) : accounts;
+        const prompt = new Option(options.length || allowCash ? "Select an account" : "No registered accounts", "");
+        prompt.disabled = true;
+        select.replaceChildren(prompt);
+        if (allowCash && !cashAccount) select.add(new Option("Cash", "cash"));
+        for (const account of options) {
             const label = showBalance ? account.name + " (" + money(account.balance) + ")" : account.name;
-            select.add(new Option(label, account.name));
+            select.add(new Option(label, account.id));
         }
-        if (accountNames.includes(preferred)) select.value = preferred;
+        select.value = "";
     }
 
     function dropdown(id, group, maxHeight = 240) {
@@ -64,7 +78,7 @@ function setupTransactionPreview(page, preview) {
 
     const bankOptions = {
         label: "Registered banks and e-wallets",
-        items: accountNames,
+        items: [],
         detail: name => money(accounts.find(account => account.name === name).balance)
     };
     dropdown("sender", bankOptions);
@@ -88,12 +102,14 @@ function setupTransactionPreview(page, preview) {
     }
 
     function closeModal() {
+        if (saving) return;
         app.inert = false;
         closeDialog(activeModal, trigger);
         activeModal = null;
     }
 
     function cancelModal() {
+        if (saving) return;
         if (activeModal === byId("paymentModal") || activeModal === byId("loanPaymentModal")) {
             openModal("pickerModal", selectedRow);
         } else {
@@ -102,7 +118,7 @@ function setupTransactionPreview(page, preview) {
     }
 
     document.addEventListener("keydown", function (event) {
-        if (!activeModal || isMessageOpen()) return;
+        if (!activeModal || saving || isMessageOpen()) return;
         if (event.key === "Escape") cancelModal();
         if (event.key !== "Tab") return;
         const controls = Array.from(activeModal.querySelectorAll("button, a, input, select, textarea"))
@@ -118,58 +134,69 @@ function setupTransactionPreview(page, preview) {
     function resetForm(id) {
         const form = byId(id);
         form.reset();
+        operationId = createOperationId();
         for (const field of form.querySelectorAll("input, select, textarea")) field.setCustomValidity("");
-        for (const date of form.querySelectorAll('input[type="date"]')) date.value = getTodayDate();
+        for (const date of form.querySelectorAll('input[type="date"]')) date.value = date.max = getTodayDate();
     }
 
-    // Temporary sample values can be changed before submitting a form.
-    function openAction(action) {
-        if (action === "bills" || action === "goals" || (action === "transaction" && accounts.length < 2)) {
-            showPicker(action);
-            return;
+    async function openAction(button) {
+        if (loading || saving || activeModal) return;
+        const action = button.dataset.action;
+        trigger = button;
+        loading = true;
+        app.inert = true;
+        button.setAttribute("aria-busy", "true");
+        try {
+            // Use fresh account IDs and balances even after returning from another tab.
+            const tasks = [refreshAccounts()];
+            if (action === "bills") tasks.push(loadPaymentChoices(userId, "bills"), loadPaymentChoices(userId, "loans"));
+            if (action === "goals") tasks.push(loadPaymentChoices(userId, "goals"));
+            const [, items, loans] = await Promise.all(tasks);
+            if (action === "goals" || action === "bills") {
+                choices = { [action]: items, loans };
+                showPicker(action);
+                return;
+            }
+            if (action === "transaction" && accounts.length < 2) {
+                showPicker(action);
+                return;
+            }
+            if ((action === "withdraw" && !accounts.some(account => !account.cash)) ||
+                (action === "payroll" && !accounts.length)) {
+                await showMessage("info", "Account required", "Add a bank or e-wallet on the Banks page first.");
+                return;
+            }
+            resetForm(action + "Form");
+            switch (action) {
+                case "transaction":
+                    updateTransferDate();
+                    break;
+                case "expenses":
+                    byId("expenseCategory").disabled = false;
+                    accountOptions("expenseBank", false);
+                    updateDailyExpenses();
+                    updateExpenseSource();
+                    break;
+                case "withdraw":
+                    accountOptions("withdrawAccount");
+                    updateWithdrawal();
+                    break;
+                case "income":
+                    accountOptions("incomeAccount", false, true);
+                    break;
+                case "payroll":
+                    accountOptions("payrollBank", false);
+                    break;
+            }
+            openModal(action + "Modal");
+        } catch (error) {
+            logError("LOAD TRANSACTION OPTIONS", error);
+            await showMessage("error", "Unable to load options", "Check your connection and try again.");
+        } finally {
+            loading = false;
+            if (!activeModal) app.inert = false;
+            button.removeAttribute("aria-busy");
         }
-        resetForm(action + "Form");
-        switch (action) {
-            case "transaction":
-                updateTransferDate();
-                byId("sender").value = accountNames[0];
-                byId("receiver").value = accountNames[1];
-                byId("amount").value = "5,000.00";
-                byId("purpose").value = "Emergency fund";
-                break;
-            case "expenses":
-                byId("expenseCategory").disabled = false;
-                byId("expenseAmount").value = "185.00";
-                byId("expenseCategory").value = "Food and Drinks";
-                byId("expenseName").value = "Corner Café";
-                byId("expenseNotes").value = "Lunch after work";
-                byId("expensePaymentSourceToggle").checked = true;
-                accountOptions("expenseBank", "GCash", false);
-                updateDailyExpenses();
-                updateExpenseSource();
-                break;
-            case "withdraw":
-                accountOptions("withdrawAccount", "BPI Savings");
-                byId("withdrawMethod").value = "ATM";
-                byId("withdrawLocation").value = "BPI · Ayala Center";
-                byId("withdrawAmount").value = "2,000.00";
-                byId("withdrawFee").value = "0.00";
-                updateWithdrawal();
-                break;
-            case "income":
-                byId("incomeSource").value = "Freelance work";
-                byId("incomeAmount").value = "3,500.00";
-                accountOptions("incomeAccount", "GCash", false, true);
-                byId("incomeFrom").value = "Studio Verde";
-                byId("incomeNotes").value = "Logo design project";
-                break;
-            case "payroll":
-                byId("payrollCutoff").value = "2nd";
-                byId("payrollAmount").value = "18,500.00";
-                accountOptions("payrollBank", "BDO Payroll", false);
-                break;
-        }
-        openModal(action + "Modal");
     }
 
     function updateTransferDate() {
@@ -201,7 +228,7 @@ function setupTransactionPreview(page, preview) {
     }
 
     function updateWithdrawal() {
-        const account = accounts.find(entry => entry.name === byId("withdrawAccount").value);
+        const account = accounts.find(entry => entry.id === byId("withdrawAccount").value);
         const cash = amount("withdrawAmount");
         const fee = getValue("withdrawFee") ? amount("withdrawFee") : 0;
         const valid = account && cash !== null && fee !== null;
@@ -240,14 +267,8 @@ function setupTransactionPreview(page, preview) {
     };
 
     function currentDue(item) {
-        return item.installments ? item.installments[0] : item;
-    }
-
-    function pendingItems() {
-        if (listType === "bills") return preview.bills.filter(bill => !bill.paid);
-        if (listType === "loans") return preview.loans.filter(loan => loan.installments.length);
-        if (listType === "goals") return preview.goals.filter(goal => goal.saved < goal.target);
-        return [];
+        // Unscheduled loans accept a manual payment up to the outstanding balance.
+        return item.installments?.[0] || item;
     }
 
     function rowIcon(action) {
@@ -259,8 +280,14 @@ function setupTransactionPreview(page, preview) {
         const block = document.createElement("div");
         block.className = "goal-choice";
         block.append(button, byId("goalProgress").content.cloneNode(true));
-        const percent = Math.round(goal.saved * 100 / goal.target) + "%";
+
         const short = cents => money(cents).replace(/\.00$/, "");
+        if (goal.target === null) {
+            block.querySelector(".progress-track").remove();
+            block.querySelector(".goal-caption span").textContent = short(goal.saved) + " saved";
+            return block;
+        }
+        const percent = Math.round(goal.saved * 100 / goal.target) + "%";
         block.querySelector(".progress-fill").style.width = percent;
         block.querySelector(".goal-caption span").textContent = short(goal.saved) + " of " + short(goal.target);
         block.querySelector(".goal-caption b").textContent = percent;
@@ -270,12 +297,12 @@ function setupTransactionPreview(page, preview) {
     function paymentRow(item) {
         const button = byId("paymentRow").content.firstElementChild.cloneNode(true);
         const { due, amount } = currentDue(item);
-        const date = new Date(due + "T00:00:00");
-        const month = date.toLocaleDateString("en-US", { month: "short" });
+        const date = due ? new Date(due + "T00:00:00") : null;
+        const month = date?.toLocaleDateString("en-US", { month: "short" });
         button.querySelector("b").textContent = item.name;
-        button.querySelector("small").textContent = item.vendor || "Due " + month + " " + date.getDate();
+        button.querySelector("small").textContent = item.vendor || "Due " + formatDate(due);
         const value = button.querySelector("strong");
-        value.textContent = amount === null ? "Variable" : money(amount);
+        value.textContent = !due ? money(item.balance) : amount === null ? "Variable" : money(amount);
         value.classList.toggle("variable", amount === null);
         button.addEventListener("click", function () {
             selectedItem = item;
@@ -288,14 +315,16 @@ function setupTransactionPreview(page, preview) {
         button.classList.add(listType === "loans" ? "purple" : "orange");
         const badge = document.createElement("span");
         badge.className = "calendar-date-badge";
-        badge.append(createTextElement("small", month), String(date.getDate()));
+        if (!date) badge.textContent = "—";
+        else badge.append(createTextElement("small", month), String(date.getDate()));
         button.prepend(badge);
         return button;
     }
 
     function renderRows() {
         const query = search.value.trim().toLowerCase();
-        const items = pendingItems().sort((a, b) => currentDue(a).due.localeCompare(currentDue(b).due));
+        const items = (choices[listType] || []).slice().sort((a, b) =>
+            (currentDue(a).due || "9999").localeCompare(currentDue(b).due || "9999"));
         rows.replaceChildren();
         search.parentElement.hidden = rows.hidden = !items.length;
         byId("listLabel").parentElement.hidden = !items.length;
@@ -305,7 +334,8 @@ function setupTransactionPreview(page, preview) {
             const icon = listType === "loans" ? byId("loansTab").querySelector("svg") :
                 rowIcon(listType).querySelector("svg");
             emptyState.querySelector(".summary-icon").replaceChildren(icon.cloneNode(true));
-            emptyState.querySelector("h3").textContent = info.heading;
+            emptyState.querySelector("h3").textContent = listType === "transaction" && !accounts.length
+                ? "Add your accounts" : info.heading;
             emptyState.querySelector("p").textContent = info.message;
             const link = emptyState.querySelector("a");
             link.href = info.link;
@@ -377,7 +407,7 @@ function setupTransactionPreview(page, preview) {
     }
 
     function updateGoalSource() {
-        const bank = byId("goalPaymentSourceToggle").checked;
+        const bank = Boolean(cashAccount) || byId("goalPaymentSourceToggle").checked;
         byId("paymentCaption").textContent = bank
             ? "The amount will be deducted from your selected account."
             : "Cash adds to your goal without changing your account balance.";
@@ -407,21 +437,20 @@ function setupTransactionPreview(page, preview) {
 
         byId("paymentTitle").textContent = item.name;
         byId("paymentForm").querySelector('button[type="submit"]').textContent = goal ? "Save contribution" : "Mark as paid";
-        byId("paymentAccountGroup").querySelector("label").textContent = goal ? "Select Bank / E-Wallet" : "Payment source";
+        byId("paymentAccountGroup").querySelector("label").textContent = goal && !cashAccount
+            ? "Select Bank / E-Wallet" : "Payment source";
         toggleField("goalAmountRow", "goalAmountDue", goal && variable);
         toggleField("billAmountGroup", "billPaymentAmount", !goal && variable);
         toggleField("billDateGroup", "billPaymentDate", !goal);
-        byId("goalSourceRow").hidden = !goal;
+        byId("goalSourceRow").hidden = !goal || Boolean(cashAccount);
         if (goal) {
-            accountOptions("paymentAccount", "BDO Payroll");
-            byId("goalAmountDue").value = "1,500.00";
-            byId("goalPaymentSourceToggle").checked = !variable;
+            accountOptions("paymentAccount");
+            if (cashAccount) byId("paymentAccount").value = cashAccount.id;
             updateGoalSource();
         } else {
             byId("paymentCaption").textContent = item.category + " · Records an expense in Transactions";
             byId("billPaymentDate").max = today;
-            byId("billPaymentAmount").value = "2,350.00";
-            accountOptions("paymentAccount", variable ? "BPI Savings" : "GCash", true, true);
+            accountOptions("paymentAccount", true, true);
             toggleField("paymentAccountGroup", "paymentAccount", true);
         }
         openModal("paymentModal");
@@ -442,36 +471,41 @@ function setupTransactionPreview(page, preview) {
 
     function updateInstallment() {
         const due = selectedItem.installments[monthSelect.selectedIndex];
+        auto.disabled = !due;
+        byId("paymentMonthGroup").hidden = monthSelect.disabled = !due;
+        if (!due) auto.checked = false;
         loanAmount.readOnly = auto.checked;
         loanAmount.setCustomValidity("");
         if (auto.checked) loanAmount.value = money(due.amount).replace("₱", "");
-        byId("paymentAmountHint").textContent = "Remaining installment: " + money(due.amount) + ".";
+        byId("paymentAmountHint").textContent = due ? "Remaining installment: " + money(due.amount) + "."
+            : "Manual payment. Maximum: " + money(selectedItem.balance) + ".";
     }
 
     function updateLoan() {
-        selectedItem = preview.loans[loanSelect.value];
+        selectedItem = choices.loans.find(loan => loan.id === loanSelect.value);
         monthSelect.replaceChildren();
-        let balance = 0;
         for (const installment of selectedItem.installments) {
-            balance += installment.amount;
-            monthSelect.add(new Option(formatDate(installment.due), installment.due));
+            monthSelect.add(new Option(formatDate(installment.due), installment.id));
         }
-        byId("paymentLoanBalance").value = money(balance);
+        byId("paymentLoanBalance").value = money(selectedItem.balance);
+        auto.checked = selectedItem.installments.length > 0;
         loanAmount.value = "";
         updateInstallment();
     }
 
     function openLoan() {
+        if (!accounts.length) {
+            showMessage("info", "Account required", "Add a bank or e-wallet before paying a loan.");
+            return;
+        }
         resetForm("loanPaymentForm");
         updateLoanDate();
-        accountOptions("payInAccount", "BDO Payroll");
+        accountOptions("payInAccount");
         loanSelect.replaceChildren();
-        preview.loans.forEach(function (loan, index) {
-            if (!loan.installments.length) return;
-            const label = loan.name + " – " + money(loan.monthly) + "/month";
-            loanSelect.add(new Option(label, index, false, loan === selectedItem));
+        choices.loans.forEach(function (loan) {
+            const label = loan.name + " · " + loan.vendor + (loan.monthly ? " – " + money(loan.monthly) + "/month" : "");
+            loanSelect.add(new Option(label, loan.id, false, loan === selectedItem));
         });
-        auto.checked = true;
         updateLoan();
         openModal("loanPaymentModal");
     }
@@ -484,31 +518,56 @@ function setupTransactionPreview(page, preview) {
     });
     auto.addEventListener("change", updateInstallment);
 
-    // Only the preview's balances and outstanding amounts change. No transaction is sent or stored.
     function account(id) {
         const field = byId(id);
-        return field.disabled || field.value === "Cash" ? null : field.value;
+        return field.disabled || field.value === "cash" ? null : field.value;
     }
 
     function readTransaction(form) {
         switch (form.id) {
             case "transactionForm":
-                return { from: account("sender"), to: account("receiver"), amount: amount("amount") };
+                return {
+                    type: "transaction", date: getValue("transactionDate"), amount: amount("amount"),
+                    accountId: accounts.find(row => row.name === getValue("sender"))?.id,
+                    receiverId: accounts.find(row => row.name === getValue("receiver"))?.id,
+                    purpose: getValue("purpose")
+                };
             case "expensesForm":
-                return { from: account("expenseBank"), amount: amount("expenseAmount") };
+                return {
+                    type: "expenses", date: getValue("expenseDate"), amount: amount("expenseAmount"),
+                    accountId: byId("expensePaymentSourceToggle").checked ? account("expenseBank") : cashAccount?.id ?? null,
+                    category: getValue("expenseCategory"),
+                    vendor: getValue("expenseName"), notes: getValue("expenseNotes")
+                };
             case "withdrawForm":
-                return { from: account("withdrawAccount"), amount: amount("withdrawAmount"),
-                    fee: getValue("withdrawFee") ? amount("withdrawFee") : 0 };
+                return {
+                    type: "withdraw", date: getValue("withdrawDate"), amount: amount("withdrawAmount"),
+                    accountId: account("withdrawAccount"), method: getValue("withdrawMethod"),
+                    location: getValue("withdrawLocation"), fee: getValue("withdrawFee") ? amount("withdrawFee") : 0
+                };
             case "incomeForm":
-                return { to: account("incomeAccount"), amount: amount("incomeAmount") };
+                return {
+                    type: "income", date: getValue("incomeDate"), amount: amount("incomeAmount"),
+                    accountId: account("incomeAccount"), source: getValue("incomeSource"),
+                    payer: getValue("incomeFrom"), notes: getValue("incomeNotes")
+                };
             case "payrollForm":
-                return { to: account("payrollBank"), amount: amount("payrollAmount") };
+                return {
+                    type: "payroll", date: getValue("payrollDate"), amount: amount("payrollAmount"),
+                    accountId: account("payrollBank"), cutoff: getValue("payrollCutoff")
+                };
             case "loanPaymentForm":
-                return { from: account("payInAccount"), amount: amount("loanPaymentAmount"),
-                    item: selectedItem, installment: selectedItem.installments[monthSelect.selectedIndex] };
+                return {
+                    type: "loans", date: getValue("loanPaymentDate"), amount: amount("loanPaymentAmount"),
+                    accountId: account("payInAccount"), item: selectedItem,
+                    installment: selectedItem.installments[monthSelect.selectedIndex]
+                };
             case "paymentForm":
-                return { from: account("paymentAccount"), item: selectedItem,
-                    amount: selectedItem.amount ?? amount(listType === "goals" ? "goalAmountDue" : "billPaymentAmount") };
+                return {
+                    type: listType, date: getValue("billPaymentDate"), accountId: account("paymentAccount"),
+                    item: selectedItem, amount: selectedItem.amount ??
+                        amount(listType === "goals" ? "goalAmountDue" : "billPaymentAmount")
+                };
         }
     }
 
@@ -521,7 +580,7 @@ function setupTransactionPreview(page, preview) {
                 if (value) field.value = value;
                 else field.setCustomValidity("Choose an option from the list.");
             } else if (field.hasAttribute("data-money") && field.value.trim()) {
-                const cents = previewAmount(field.value);
+                const cents = transactionAmount(field.value);
                 if (cents === null || (field.required && cents === 0)) {
                     field.setCustomValidity("Enter a valid amount with up to two decimal places.");
                 }
@@ -530,32 +589,58 @@ function setupTransactionPreview(page, preview) {
         return form.reportValidity();
     }
 
-    async function submitPreview(event) {
+    async function submitTransaction(event) {
         event.preventDefault();
         const form = event.currentTarget;
-        if (!activeModal || !activeModal.contains(form) || isMessageOpen() || !validateFields(form)) return;
-        const problem = preview.record(readTransaction(form));
-        if (problem) {
-            const modal = activeModal;
-            modal.inert = true;
-            await showMessage("warning", "Check transaction", problem);
-            modal.inert = false;
-            form.querySelector('button[type="submit"]').focus();
+        if (saving || !activeModal?.contains(form) || isMessageOpen() || !validateFields(form)) return;
+        const entry = readTransaction(form);
+        entry.cash = Boolean(cashAccount && entry.accountId === cashAccount.id);
+        const problem = checkTransactionEntry(entry, accounts);
+        const submit = form.querySelector('button[type="submit"]');
+        const modal = activeModal;
+        saving = true;
+        modal.inert = true;
+        setButtonLoading(submit, true, "Saving...");
+        try {
+            if (problem) {
+                await showMessage("warning", "Check transaction", problem);
+                return;
+            }
+            if (!await confirmTransactionSession(userId)) return;
+            // Reuse the operation ID if the server committed but the response was lost.
+            const [name, parameters] = transactionRequest(entry, operationId);
+            const { error } = await db.rpc(name, parameters);
+            if (error) throw error;
+        } catch (error) {
+            logError("SAVE TRANSACTION", error);
+            const failure = getSaveProblem(error);
+            await showMessage("error", failure.title, failure.message);
             return;
+        } finally {
+            saving = false;
+            modal.inert = false;
+            setButtonLoading(submit, false);
+            submit.focus({ preventScroll: true });
         }
-        renderBalance();
+
         closeModal();
         app.inert = true;
-        await showMessage("success", "Transaction saved", "Preview only. Refresh to reset the sample data.");
-        app.inert = false;
-        trigger.focus();
+        try {
+            await refreshAccounts();
+            await showMessage("success", "Transaction saved", entry.type === "goals" && !entry.accountId
+                ? "Cash contribution added to your goal." : "Your transaction was added to your records.");
+        } catch (error) {
+            logError("REFRESH ACCOUNT BALANCE", error);
+            byId("totalBalance").textContent = "—";
+            await showMessage("warning", "Transaction saved", "Refresh the page to see your updated balance.");
+        } finally {
+            app.inert = false;
+            trigger.focus();
+        }
     }
 
     for (const button of page.querySelectorAll("[data-action]")) {
-        button.addEventListener("click", function () {
-            trigger = button;
-            openAction(button.dataset.action);
-        });
+        button.addEventListener("click", () => openAction(button));
     }
     for (const modal of document.querySelectorAll(".modal-overlay:not(#profileModal)")) {
         modal.querySelector(".modal-close").addEventListener("click", closeModal);
@@ -565,11 +650,11 @@ function setupTransactionPreview(page, preview) {
         });
         const form = modal.querySelector("form");
         if (!form) continue;
-        form.addEventListener("submit", submitPreview);
+        form.addEventListener("submit", submitTransaction);
         form.addEventListener("input", event => event.target.setCustomValidity(""));
         form.addEventListener("change", event => event.target.setCustomValidity(""));
     }
-    renderBalance();
+    await refreshAccounts();
 }
 
 document.addEventListener("DOMContentLoaded", setupAddTransaction);

@@ -12,7 +12,7 @@ async function loadPaymentHistory(userId, kind, record, schedules = []) {
     // Bound the size of each URL even for years of weekly contributions.
     for (let i = 0; i < ids.length; i += 50) {
         const { data, error } = await db.from("Transactions")
-            .select("TransactionID,Transaction,Type,Category,Sender,PaymentSource,BankAccountID,ExpenseName,LoanID")
+            .select("TransactionID,Transaction,Type,Category,Sender,Reciever,PaymentSource,BankAccountID,ExpenseName,LoanID,Notes")
             .eq("UserID", userId).in("TransactionID", ids.slice(i, i + 50));
         if (error) throw error;
         for (const transaction of data) transactions.set(transaction.TransactionID, transaction);
@@ -56,7 +56,8 @@ function paymentHistoryRows(kind, record, schedules, payments, transactions, acc
             // Cash and contributions saved before payment sources have no transaction.
             title = transaction ? getTransactionTitle(transaction) : "Goal Contribution · " + name;
         }
-        const source = payment.AccountName || (transaction && getTransactionPaymentSource(transaction, accounts))
+        const receipt = kind === "bill" && transaction ? { ...transaction, BillPayment: payment } : transaction;
+        const source = payment.AccountName || (receipt && getTransactionPaymentSource(receipt, accounts))
             || accounts.get(payment.BankAccountID) || payment.PaymentSource || "Not recorded";
         return { name, title, date, due, month, cents, source, status: complete ? "Fully Paid" : "Partial" };
     }).sort((a, b) => b.date.localeCompare(a.date) || (b.due || "").localeCompare(a.due || ""));

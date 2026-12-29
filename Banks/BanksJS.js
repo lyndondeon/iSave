@@ -29,6 +29,8 @@ async function setupBanksPage() {
     const nameInput = document.getElementById("bankName");
     const vendorInput = document.getElementById("bankVendor");
     const balanceInput = document.getElementById("bankBalance");
+    const cashToggle = document.getElementById("bankCashToggle");
+    const cashState = document.getElementById("bankCashState");
     const modal = document.getElementById("bankModal");
     const form = document.getElementById("bankForm");
     const addButton = document.getElementById("addBankButton");
@@ -73,7 +75,7 @@ async function setupBanksPage() {
         const label = createTextElement("p", "Available balance", "bank-balance-label");
         const balance = createTextElement("p", formatPesoAmount(Number(account.Balance)), "bank-balance");
         card.append(name);
-        if (vendor.textContent) card.appendChild(vendor);
+        if (vendor.textContent && !isCashAccount(account)) card.appendChild(vendor);
         card.append(label, balance);
         return card;
     }
@@ -85,6 +87,12 @@ async function setupBanksPage() {
             .eq("UserID", user.id)
             .order("Name");
         if (accountError) throw accountError;
+        cashToggle.disabled = accounts.some(isCashAccount);
+        if (cashToggle.disabled && !modal.hidden) {
+            cashToggle.checked = false;
+            cashState.textContent = "Already registered";
+            if (nameInput.disabled) updateCashFields();
+        }
         const total = accounts.reduce((sum, account) => sum + Number(account.Balance), 0);
         if (totalBalance) totalBalance.textContent = formatPesoAmount(total);
         content.replaceChildren();
@@ -112,12 +120,34 @@ async function setupBanksPage() {
     }
 
     // --- Add account dialog ---
+    function updateCashFields() {
+        const cash = cashToggle.checked;
+        cashState.textContent = cashToggle.disabled ? "Already registered" : cash ? "On" : "Off";
+        nameInput.disabled = vendorInput.disabled = cash;
+        nameInput.value = cash ? "Cash" : nameInput.dataset.bankValue || "";
+        vendorInput.value = cash ? "Cash" : vendorInput.dataset.bankValue || "";
+    }
+
+    cashToggle.addEventListener("change", function () {
+        if (cashToggle.checked) {
+            nameInput.dataset.bankValue = nameInput.value;
+            vendorInput.dataset.bankValue = vendorInput.value;
+        }
+        balanceInput.value = "";
+        updateCashFields();
+        (cashToggle.checked ? balanceInput : nameInput).focus();
+    });
+
     function closeModal() {
+        if (saveButton.disabled) return;
         closeDialog(modal, addButton);
     }
 
     addButton.addEventListener("click", function () {
         form.reset();
+        delete nameInput.dataset.bankValue;
+        delete vendorInput.dataset.bankValue;
+        updateCashFields();
         operationId = createOperationId();
         showDialog(modal);
         nameInput.focus();
@@ -131,8 +161,14 @@ async function setupBanksPage() {
     // Check the input, prevent duplicate names and save the opening balance.
     form.addEventListener("submit", async function (event) {
         event.preventDefault();
-        const name = nameInput.value.trim();
-        const vendor = getBankVendor();
+        if (saveButton.disabled) return;
+        const cash = cashToggle.checked;
+        const name = cash ? "Cash" : nameInput.value.trim();
+        const vendor = cash ? "Cash" : getBankVendor();
+        if (!cash && name.toLowerCase() === "cash") {
+            await showMessage("warning", "Cash is reserved", "Use the Cash toggle to register cash on hand.");
+            return;
+        }
         const balanceValue = balanceInput.value;
         const balance = Number(balanceValue);
         const balanceCents = toCents(balance);
@@ -147,13 +183,15 @@ async function setupBanksPage() {
             await showMessage(
                 "warning",
                 "Check account details",
-                "Enter a name, select a vendor, and enter a balance of zero or more with up to two decimal places."
+                cash ? "Enter your cash on hand, zero or more, with up to two decimal places." :
+                    "Enter a name, select a vendor, and enter a balance of zero or more with up to two decimal places."
             );
             return;
         }
 
         setButtonLoading(saveButton, true, "Saving...");
         try {
+            if (!await confirmTransactionSession(user.id)) return;
             const { data: accountNames, error: namesError } = await db
                 .from("BankAccounts")
                 .select("Name")
@@ -164,12 +202,12 @@ async function setupBanksPage() {
                     account => String(account.Name).trim().toLowerCase() === name.toLowerCase()
                 )
             ) {
-                setButtonLoading(saveButton, false);
                 await showFormProblem(
                     {
-                        fieldId: "bankName",
+                        fieldId: cash ? "bankCashToggle" : "bankName",
                         title: "Account name already exists",
-                        message: "Choose a different name. Account names must be unique for your account."
+                        message: cash ? "An account named Cash already exists." :
+                            "Choose a different name. Account names must be unique for your account."
                     },
                     "warning"
                 );
@@ -185,17 +223,23 @@ async function setupBanksPage() {
                 p_operation_id: operationId
             });
             if (saveError) throw saveError;
-            setButtonLoading(saveButton, false);
-            closeModal();
-            await renderAccounts();
         } catch (saveError) {
             logError("SAVE BANK ACCOUNT", saveError);
-            setButtonLoading(saveButton, false);
             await showMessage(
                 "error",
                 "Account not saved",
                 saveError.message || "The account could not be saved."
             );
+            return;
+        } finally {
+            setButtonLoading(saveButton, false);
+        }
+        closeModal();
+        try {
+            await renderAccounts();
+        } catch (error) {
+            logError("REFRESH BANK ACCOUNTS", error);
+            await showMessage("warning", "Account saved", "Refresh the page to see the new account.");
         }
     });
 

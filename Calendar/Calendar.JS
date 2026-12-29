@@ -58,7 +58,7 @@ async function setupCalendarPage() {
                 loadMonthlyBills(user.id),
                 loadMonthlyBillPayments(user.id),
                 loadGoals(user.id),
-                loadUserRows(user.id, "BankAccounts", "BankAccountID,Name,Balance", "BankAccountID")
+                loadUserRows(user.id, "BankAccounts", "BankAccountID,Name,Vendor,Balance", "BankAccountID")
             ]);
             const loansById = new Map(loans.map(loan => [loan.LoanID, loan]));
             const openLoans = new Set(loans

@@ -385,7 +385,6 @@ function setupSearchableDropdown(input, groups, { maxHeight = 240, showSelection
     list.hidden = true;
     modal.appendChild(list);
     input.setAttribute("aria-controls", list.id);
-    const values = groups.flatMap(group => group.items);
     let options = [];
     let activeIndex = -1;
     let previousValue = "";
@@ -393,7 +392,7 @@ function setupSearchableDropdown(input, groups, { maxHeight = 240, showSelection
     // Only return a listed item, with its original spelling.
     function getValue() {
         const text = input.value.trim().toLowerCase();
-        return values.find(value => value.toLowerCase() === text) || "";
+        return groups.flatMap(group => group.items).find(value => value.toLowerCase() === text) || "";
     }
 
     function close() {
@@ -523,6 +522,11 @@ function setupSearchableDropdown(input, groups, { maxHeight = 240, showSelection
     });
 
     return getValue;
+}
+
+// A legacy bank named Cash keeps its original behavior unless it was registered as cash.
+function isCashAccount(account) {
+    return account.Name === "Cash" && account.Vendor === "Cash";
 }
 
 // --- Amounts and loan balances ---
@@ -729,6 +733,9 @@ function getTransactionTitle(transaction) {
     const loan = transaction.Loan;
     const dueMonth = formatTransactionDate(transaction.BillPayment?.DueDate || transaction.Schedule?.DueDate, transactionMonthFormat);
     if (type === "transfer") {
+        if (transaction.Category === "Withdrawal") {
+            return transaction.Sender ? `Withdraw from ${transaction.Sender}` : name || "Withdrawal";
+        }
         return transaction.Reciever ? `Transfer to ${transaction.Reciever}` : "Bank Transfer";
     }
     if (type === "opening") {
@@ -766,7 +773,7 @@ function getTransactionTitle(transaction) {
 function getTransactionCategory(transaction) {
     const type = transactionDisplayType(transaction);
     if (type === "closure" || type === "savings") return transaction.Category;
-    if (type === "transfer") return "Bank Transfer";
+    if (type === "transfer") return transaction.Category === "Withdrawal" ? "Withdrawal" : "Bank Transfer";
     if (type === "proceeds") return "Loan Proceeds";
     if (type === "registration") return isBillRegistration(transaction) ? "Bill Registration" : "Existing Loan";
     if (type === "opening") return "Opening Balance";
@@ -781,7 +788,7 @@ function getTransactionCategory(transaction) {
 // The database uses the spelling "Reciever" for the receiving account.
 function getTransactionPaymentSource(transaction, accounts) {
     const account = accounts.get(transaction.BankAccountID);
-    const type = getTransactionType(transaction);
+    const type = transactionDisplayType(transaction);
     if (type === "transfer" || type === "proceeds") {
         const sender = transaction.Sender || (type === "transfer" ? account : transaction.Loan?.Vendor);
         const receiver = transaction.Reciever ||
@@ -790,11 +797,22 @@ function getTransactionPaymentSource(transaction, accounts) {
     }
     if (type === "closure") return transaction.PaymentSource || "No Cash Movement";
     if (type === "registration") return "No cash movement";
-    if (isPayroll(transaction)) return transaction.Reciever || account || transaction.PaymentSource || "—";
-    if (type === "income" && !isLoanTransaction(transaction)) {
-        return account || transaction.PaymentSource || transaction.Reciever || "—";
+    if (type === "opening") return account || transaction.PaymentSource || transaction.Reciever || "—";
+    let from = transaction.Sender;
+    let to = transaction.Reciever;
+    if (type === "income") {
+        to ||= account || transaction.PaymentSource;
+    } else {
+        from ||= account || transaction.PaymentSource;
+        if (transaction.BillPayment?.DueDate) {
+            // Bill payments store the vendor at payment time, even if the bill is later edited.
+            const suffix = " | Due " + transaction.BillPayment.DueDate;
+            if (transaction.Notes?.endsWith(suffix)) to = transaction.Notes.slice(0, -suffix.length);
+        } else if (type === "expenses") {
+            to ||= transaction.Loan?.Vendor || transaction.ExpenseName;
+        }
     }
-    return transaction.Sender || account || transaction.PaymentSource || "—";
+    return from && to && from !== to ? `${from} → ${to}` : from || to || "—";
 }
 
 function isBillRegistration(transaction) {
@@ -820,6 +838,12 @@ function showTransactionDetails(transaction, accounts) {
     target.replaceChildren();
     for (const column of TRANSACTION_COLUMNS) {
         if (!column.value) continue;
+        if (column.className === "cell-amount" && transaction.Category === "Withdrawal" && transaction.Purpose) {
+            const method = document.createElement("div");
+            method.className = "transaction-detail-row";
+            method.append(createTextElement("strong", "Method"), createTextElement("span", transaction.Purpose));
+            target.appendChild(method);
+        }
         const detailRow = document.createElement("div");
         detailRow.className = "transaction-detail-row";
         const heading = createTextElement("strong", column.label);
@@ -1040,7 +1064,7 @@ async function loadTransactionHistory(userId) {
             .range(offset, offset + TRANSACTION_FETCH_PAGE_SIZE - 1);
     const [transactionResult, accountResult] = await Promise.all([
         fetchPage(0),
-        db.from("BankAccounts").select("BankAccountID,Name").eq("UserID", userId)
+        db.from("BankAccounts").select("BankAccountID,Name,Vendor").eq("UserID", userId)
     ]);
     if (transactionResult.error) throw transactionResult.error;
     if (accountResult.error) throw accountResult.error;
@@ -1059,6 +1083,7 @@ async function loadTransactionHistory(userId) {
 
     return {
         transactions,
+        cashAccountId: accountResult.data?.find(isCashAccount)?.BankAccountID,
         accounts: new Map((accountResult.data || []).map(account => [account.BankAccountID, account.Name]))
     };
 }
@@ -1396,7 +1421,7 @@ function setupTransactionModal(userId, openLoanPayment, refreshAfterSave) {
     async function getRegisteredAccounts() {
         const { data: accounts, error } = await db
             .from("BankAccounts")
-            .select("BankAccountID,Name")
+            .select("BankAccountID,Name,Vendor")
             .eq("UserID", userId)
             .order("Name");
         if (error) throw error;
@@ -1514,7 +1539,7 @@ function setupTransactionModal(userId, openLoanPayment, refreshAfterSave) {
         updateExpensePaymentSource();
         showDialog(expensesModal);
         try {
-            expenseAccounts = await getRegisteredAccounts();
+            expenseAccounts = (await getRegisteredAccounts()).filter(account => !isCashAccount(account));
             populateBankSelect(expenseBank, expenseAccounts, "Select a bank or e-wallet");
             updateExpensePaymentSource();
             expenseAmount.focus();

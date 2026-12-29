@@ -56,6 +56,11 @@ function goalEstimateCents(goal, index = 0) {
 async function loadGoals(userId) {
     const { error } = await db.rpc("archive_item", { p_kind: "expired_goals", p_id: null, p_reason: null });
     if (error) throw error;
+    return readGoalSchedules(userId);
+}
+
+// The transaction picker must not archive goals just because it was opened.
+async function readGoalSchedules(userId) {
     const [goals, entries] = await Promise.all([
         loadUserRows(userId, "Goals", "*", "GoalID"),
         loadUserRows(userId, "GoalContributions", "ContributionID,GoalID,DueDate,SavedDate,Amount,PaymentSource,AccountName", "ContributionID")

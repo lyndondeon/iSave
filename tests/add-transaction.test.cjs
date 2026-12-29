@@ -10,12 +10,11 @@ const app = vm.createContext({
     window: { supabase: { createClient: () => ({}) } },
     document: { addEventListener() {} }
 });
-for (const file of ["UniversalJS.js", "AddTransaction/TransactionPreview.js", "AddTransaction/AddTransactionJS.js"]) {
+for (const file of ["UniversalJS.js", "PlansAndGoals/GoalSchedule.js", "AddTransaction/TransactionData.js", "AddTransaction/AddTransactionJS.js"]) {
     vm.runInContext(read(file), app, { filename: file });
 }
 
 const today = "2026-12-29";
-const balance = state => state.accounts.reduce((sum, account) => sum + account.balance, 0);
 
 test("all app sidebars link to Add Transaction and the existing entry points remain available", () => {
     for (const page of ["Dashboard", "AddTransaction", "Transactions", "Loans", "MonthlyBills", "PlansAndGoals", "Calendar", "Banks"]) {
@@ -29,101 +28,148 @@ test("all app sidebars link to Add Transaction and the existing entry points rem
     }
 });
 
-test("seven shortcuts have distinct controls and the preview uses no live transaction handlers", () => {
+test("seven shortcuts have distinct controls and no sample state is loaded", () => {
     const html = read("AddTransaction/AddTransaction.html");
     const ids = Array.from(html.matchAll(/\bid="([^"]+)"/g), match => match[1]);
     assert.equal(new Set(ids).size, ids.length);
     assert.deepEqual(Array.from(html.matchAll(/data-action="([^"]+)"/g), match => match[1]),
         ["expenses", "transaction", "withdraw", "bills", "goals", "income", "payroll"]);
-    for (const file of ["AddTransaction/TransactionPreview.js", "AddTransaction/AddTransactionJS.js"]) {
-        assert.doesNotMatch(read(file), /db\.(rpc|from)\(|localStorage|sessionStorage|setup(TransactionModal|PaymentDialog|LoanPaymentModal)\(/);
+    assert.doesNotMatch(html, /TransactionPreview|preview=|Preview balance/);
+    for (const file of ["AddTransaction/TransactionData.js", "AddTransaction/AddTransactionJS.js"]) {
+        assert.doesNotMatch(read(file), /localStorage|sessionStorage|\.insert\(|\.update\(|\.upsert\(|\.delete\(/);
     }
 });
 
-test("amounts accept formatted pesos and reject malformed, negative or fractional centavos", () => {
-    assert.equal(app.previewAmount(" 2,000.01 "), 200001);
-    assert.equal(app.previewAmount("0.00"), 0);
-    for (const text of ["", "-5", "12,34", "2.001", "1e3", "NaN", "1000000000000"]) {
-        assert.equal(app.previewAmount(text), null);
+test("opening Add Transaction reads only the signed-in user's accounts and schedules", async () => {
+    const calls = [];
+    const context = vm.createContext({
+        window: { supabase: { createClient: () => ({}) } },
+        document: { addEventListener() {} }
+    });
+    for (const file of ["UniversalJS.js", "PlansAndGoals/GoalSchedule.js", "AddTransaction/TransactionData.js"]) {
+        vm.runInContext(read(file), context);
     }
-});
-
-test("transfers conserve the total, withdrawals include fees and a new preview restores the samples", () => {
-    const state = app.createTransactionPreview(today);
-    const [payroll, savings, wallet] = state.accounts;
-    assert.equal(balance(state), 4685000);
-    assert.equal(state.record({ from: payroll.name, to: savings.name, amount: 500000 }), null);
-    assert.equal(balance(state), 4685000);
-    assert.equal(savings.balance, 2350000);
-    assert.equal(state.record({ from: savings.name, amount: 200000, fee: 1850 }), null);
-    assert.equal(savings.balance, 2148150);
-    assert.equal(state.record({ to: wallet.name, amount: 350000 }), null);
-    assert.equal(state.record({ to: payroll.name, amount: 1850000 }), null);
-    assert.equal(state.record({ from: wallet.name, amount: 18525 }), null);
-    assert.equal(balance(state), 6664625);
-    assert.equal(balance(app.createTransactionPreview(today)), 4685000);
-});
-
-test("failed submissions leave balances and schedules intact", () => {
-    const state = app.createTransactionPreview(today);
-    const before = JSON.stringify(state);
-    const from = state.accounts[0].name;
-    for (const tx of [
-        { from, amount: 0 }, { from, amount: 1.2 }, { from, amount: 2, fee: -1 },
-        { from, amount: 2400000, fee: 1 }, { from, to: from, amount: 100 },
-        { from, to: "Unknown", amount: 100 }, { from, item: state.bills[0], amount: 3000000 },
-        { from, item: state.loans[0], installment: state.loans[0].installments[0], amount: 240001 },
-        { item: state.goals[2], amount: 2800001 }
-    ]) {
-        assert.ok(state.record(tx));
-        assert.equal(JSON.stringify(state), before);
+    context.loadUserRows = async (id, table) => {
+        assert.equal(id, "owner");
+        calls.push(table);
+        return [];
+    };
+    for (const type of ["bills", "loans", "goals"]) {
+        assert.equal((await context.loadPaymentChoices("owner", type)).length, 0);
     }
+    assert.equal((await context.loadTransactionAccounts("owner")).length, 0);
+    assert.deepEqual(calls.sort(), ["BankAccounts", "GoalContributions", "Goals", "LoanPaymentSchedules",
+        "LoanPayments", "Loans", "MonthlyBillPayments", "MonthlyBills"]);
 });
 
-test("fixed and variable bills can be paid once, including cash with no balance change", () => {
-    const state = app.createTransactionPreview(today);
-    const from = state.accounts[0].name;
-    const [internet, power] = state.bills;
-    assert.equal(state.record({ item: internet, from, amount: internet.amount }), null);
-    assert.ok(internet.paid);
-    assert.ok(state.record({ item: internet, from, amount: internet.amount }));
-    assert.equal(state.record({ item: power, amount: 235000 }), null);
-    assert.ok(power.paid);
-    assert.equal(balance(state), 4515100);
-});
-
-test("a partial payment reduces only the chosen installment, including at month end", () => {
-    const state = app.createTransactionPreview("2026-12-31");
-    const item = state.loans[0];
-    const from = state.accounts[0].name;
-    const installment = item.installments[2];
-    assert.equal(installment.due, "2027-02-28");
-    assert.equal(state.record({ from, item, installment, amount: 50000 }), null);
-    assert.equal(installment.amount, 190000);
-    assert.equal(item.installments[0].amount, 240000);
-    assert.equal(state.record({ from, item, installment, amount: 190000 }), null);
-    assert.equal(item.installments[2].due, "2027-03-31");
-    assert.ok(state.record({ from, item, installment, amount: 1 }));
-    assert.equal(balance(state), 4445000);
-});
-
-test("goal contributions advance the schedule and only bank contributions debit the account", () => {
-    const state = app.createTransactionPreview(today);
-    const [emergency, trip, laptop] = state.goals;
-    assert.equal(state.record({ item: emergency, from: state.accounts[0].name, amount: emergency.amount }), null);
-    assert.equal(emergency.saved, 2800000);
-    assert.equal(state.record({ item: laptop, amount: 150000 }), null);
-    assert.equal(laptop.saved, 1350000);
-    assert.equal(balance(state), 4485000);
-    for (const due of ["2027-01-31", "2027-02-28", "2027-03-31"]) {
-        assert.equal(state.record({ item: trip, amount: trip.amount }), null);
-        assert.equal(trip.due, due);
+test("money validation includes withdrawal fees and rejects invalid or repeated accounts", () => {
+    assert.equal(app.transactionAmount("1,000.05"), 100005);
+    for (const value of ["", "0.001", "-10", "2e3", "10,20", "1000000000000"]) {
+        assert.equal(app.transactionAmount(value), null);
     }
+    const accounts = [{ id: "a", balance: 1010 }];
+    const entry = { type: "withdraw", accountId: "a", amount: 1000, fee: 10 };
+    assert.equal(app.checkTransactionEntry(entry, accounts), null);
+    assert.match(app.checkTransactionEntry({ ...entry, fee: 11 }, accounts), /insufficient/);
+    assert.match(app.checkTransactionEntry({ ...entry, fee: null }, accounts), /fee/);
+    assert.match(app.checkTransactionEntry({ ...entry, accountId: "missing" }, accounts), /registered/);
+    assert.match(app.checkTransactionEntry({ ...entry, type: "transaction", receiverId: "a" }, accounts), /different/);
 });
 
-test("the empty preview contains one account and no payments or goals", () => {
-    const empty = app.createTransactionPreview(today, true);
-    assert.equal(empty.accounts.length, 1);
-    assert.equal(balance(empty), 2400000);
-    assert.equal(empty.bills.length + empty.loans.length + empty.goals.length, 0);
+test("Cash is opt-in and stays distinct from a bank with the same nickname", () => {
+    const toggle = read("Banks/Banks.html").match(/<input[^>]+id="bankCashToggle"[^>]*>/)[0];
+    assert.match(toggle, /type="checkbox"/);
+    assert.doesNotMatch(toggle, /checked/);
+    assert.equal(app.isCashAccount({ Name: "Cash", Vendor: "Cash" }), true);
+    assert.equal(app.isCashAccount({ Name: "Cash", Vendor: "RCBC" }), false);
+    assert.equal(app.isCashAccount({ Name: "Cash" }), false);
+});
+
+test("tracked cash has one account ID for payments and cannot withdraw from itself", () => {
+    const accounts = [{ id: "wallet", balance: 1000, cash: true }];
+    const entry = { accountId: "wallet", cash: true, amount: 1000, date: today, item: { id: "item", due: today } };
+    for (const type of ["expenses", "bills", "loans", "goals", "income", "payroll"]) {
+        const [, params] = app.transactionRequest({ ...entry, type }, "request");
+        assert.equal(params.p_bank_account_id, "wallet");
+        if (type === "expenses" || type === "goals") assert.equal(params.p_payment_source, "Cash");
+    }
+    assert.match(app.checkTransactionEntry({ ...entry, type: "withdraw" }, accounts), /bank or e-wallet/);
+    assert.match(app.checkTransactionEntry({ ...entry, type: "expenses", amount: 1001 }, accounts), /insufficient/);
+    const [, untracked] = app.transactionRequest({ type: "expenses", accountId: null, amount: 10 }, "request");
+    assert.equal(untracked.p_payment_source, "Cash");
+    assert.equal(untracked.p_bank_account_id, null);
+});
+
+test("payment lists exclude completed, paid and closed items and retain exact centavos", () => {
+    const bill = { BillID: "bill", Date: "2026-01-31", Amount: null, Status: "active" };
+    const [due] = app.unpaidBills([bill], new Map(), "2026-02-01");
+    assert.equal(due.due, "2026-02-28");
+    assert.equal(due.amount, null);
+    assert.equal(app.unpaidBills([bill, { ...bill, BillID: "closed", Status: "closed" }],
+        new Map([["bill:2026-02-28", true]]), "2026-02-01").length, 0);
+    const [loan] = app.unpaidLoans({
+        loans: [{ LoanID: "loan", Status: "active", OriginalAmount: 100, PreviouslyPaid: 50 }],
+        schedules: [
+            { LoanID: "loan", AmountDue: 50, ScheduleID: 1, completedBeforeImport: true },
+            { LoanID: "loan", AmountDue: 50, ScheduleID: 2, DueDate: today }
+        ],
+        payments: [{ LoanID: "loan", ScheduleID: 2, Amount: 49.99 }]
+    });
+    assert.equal(loan.balance, 1);
+    assert.equal(loan.installments.length, 1);
+    assert.equal(loan.installments[0].amount, 1);
+    const goal = { start: "2026-12-01", frequency: "monthly", target: null,
+        contributions: { "2026-12-01": { cents: 123 } } };
+    const choices = app.pendingGoals([goal, { ...goal, closed: true }, { ...goal, end: "2026-12-20" }], today);
+    assert.equal(choices.length, 1);
+    assert.equal(choices[0].due, "2027-01-01");
+    assert.equal(choices[0].saved, 123);
+});
+
+test("each save uses the correct RPC with a stable retry key or period and no client-supplied user", () => {
+    const entry = { accountId: "bank", receiverId: "other", date: today, amount: 10010, fee: 25,
+        method: "ATM", source: "Interest", cutoff: "1st", vendor: "Shop", category: "Food and Drinks",
+        purpose: "Transfer", item: { id: "item", due: "2026-12-01" } };
+    for (const [type, rpc] of Object.entries({
+        expenses: "record_expense_transaction", transaction: "record_bank_transfer",
+        withdraw: "record_withdrawal", income: "record_income", payroll: "record_payroll_transaction",
+        bills: "record_monthly_bill_payment", goals: "record_goal_contribution", loans: "record_loan_payment"
+    })) {
+        const [name, params] = app.transactionRequest({ ...entry, type }, "request");
+        assert.equal(name, rpc);
+        assert.equal(params.p_amount, 100.1);
+        assert.ok(!("p_user_id" in params));
+        assert.ok(!Object.values(params).includes(undefined));
+        if (type === "goals" || type === "bills") assert.equal(params.p_due_date, entry.item.due);
+        else assert.equal(params.p_operation_id, "request");
+        if (type === "withdraw") assert.equal(params.p_fee, 0.25);
+        if (type === "loans") assert.equal(params.p_schedule_id, null);
+    }
+    const [, cash] = app.transactionRequest({ ...entry, type: "income", accountId: null, payer: "Client" }, "id");
+    assert.equal(cash.p_received_from, "Client");
+    assert.equal(cash.p_bank_account_id, null);
+});
+
+test("history shows the payer and payee, retains names and counts only the withdrawal fee as expense", () => {
+    const withdrawal = { Type: "Transfer", Category: "Withdrawal", Sender: "Union Bank", Reciever: "Cash", Amount: 100 };
+    const fee = { Type: "Expenses", Category: "Withdrawal Fee", ExpenseName: "Union Bank", Amount: 15 };
+    const income = { Type: "Income", Transaction: "Freelance work · Client", Category: "Freelance work",
+        Sender: "Client", Reciever: "Payroll", Amount: 200 };
+    const payment = row => app.getTransactionPaymentSource(row, new Map());
+    assert.equal(app.getTransactionTitle(withdrawal), "Withdraw from Union Bank");
+    assert.equal(app.getTransactionCategory(withdrawal), "Withdrawal");
+    assert.equal(payment(withdrawal), "Union Bank → Cash");
+    assert.equal(payment(income), "Client → Payroll");
+    assert.equal(payment({ Type: "Expenses", Sender: "Payroll", Reciever: "Home electricity",
+        BillPayment: { DueDate: today }, Notes: "Vendor | Due " + today }), "Payroll → Vendor");
+    assert.equal(app.getTransactionTitle({ Type: "Income", Date: today, Payroll: "1st" }), "December 2026 · 1st Payroll");
+    assert.equal(app.getTransactionTitle({ Type: "Transfer", Reciever: "Payroll 2" }), "Transfer to Payroll 2");
+    assert.equal(app.getTransactionTitle({ Type: "Expenses", Category: "Groceries & Shopping", ExpenseName: "SM" }),
+        "Groceries & Shopping · SM");
+    assert.equal(app.formatTransactionAmount(withdrawal), "⇄ ₱100.00");
+    assert.equal(app.formatTransactionAmount(fee), "−₱15.00");
+    assert.equal(app.formatTransactionAmount(income), "+₱200.00");
+    const totals = app.getTransactionTotals([income, withdrawal, fee]);
+    assert.equal(totals.net, 185);
+    assert.equal(totals.expenses, 15);
 });

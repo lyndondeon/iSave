@@ -1001,7 +1001,8 @@ select.input option:disabled {
     color: #247346;
 }
 
-.transaction-expenses {
+.transaction-expenses,
+.transaction-savings {
     color: var(--danger);
 }
 
