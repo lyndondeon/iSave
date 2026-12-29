@@ -8,26 +8,103 @@
     font-weight: 700;
 }
 
+/* Goal type | Use the available form width, including in the mobile sheet. */
+#goalForm [role="radiogroup"] {
+    container-type: inline-size;
+}
+
 .goal-options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr 1.2fr 1fr;
+    gap: 8px;
+    margin-block: 2px;
 }
 
 .goal-options label {
-    display: inline-flex;
+    position: relative;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 7px;
-    font-size: 13px;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 4px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    text-align: center;
+    font-size: 12px;
     font-weight: 600;
+    line-height: 1.3;
     cursor: pointer;
 }
 
+.goal-options svg {
+    width: 21px;
+    height: 21px;
+    color: var(--primary);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Keep native radio navigation and make the entire option clickable. */
 .goal-options input {
-    width: 16px;
-    height: 16px;
-    accent-color: var(--primary);
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: inherit;
+}
+
+@media (hover: hover) {
+    .goal-options label:has(:enabled:not(:checked)):hover {
+        border-color: var(--primary);
+        background: var(--brand-tint);
+    }
+}
+
+.goal-options label:has(input:checked) {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: white;
+}
+
+.goal-options input:checked + svg {
+    color: inherit;
+}
+
+.goal-options label:has(:checked)::after {
+    content: "";
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    width: 5px;
+    height: 9px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    pointer-events: none;
+}
+
+.goal-options label:has(:focus-visible) {
+    outline: 2px solid var(--brand-dark);
+    outline-offset: 2px;
+}
+
+@container (max-width: 485px) {
+    .goal-options {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (forced-colors: active) {
+    .goal-options label:has(:checked) {
+        outline: 2px solid Highlight;
+        outline-offset: -3px;
+    }
 }
 
 .goal-duration {
@@ -40,9 +117,17 @@
     min-width: 0;
 }
 
-#goalForm .input:disabled, #goalEstimate {
+#goalForm .input:disabled {
     background-color: var(--background);
     opacity: 1;
+}
+
+#goalForm .toggle[hidden] {
+    display: none;
+}
+
+#goalForm .toggle:has(:disabled), .goal-options label:has(:disabled) {
+    cursor: default;
 }
 
 #goalForm .date-label-row {
@@ -85,6 +170,7 @@
 }
 
 #goalAmount:enabled ~ .goal-lock,
+#goalEstimate:enabled ~ .goal-lock,
 #goalEnd:enabled ~ .goal-lock {
     display: none;
 }
@@ -133,11 +219,5 @@
 @media (max-width: 720px) {
     .goal-date span {
         font-size: 16px;
-    }
-}
-
-@media (max-width: 420px) {
-    .goal-options {
-        flex-direction: column;
     }
 }

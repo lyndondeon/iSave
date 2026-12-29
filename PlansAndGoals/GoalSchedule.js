@@ -43,6 +43,7 @@ function goalDueCount(goal, through) {
 }
 
 function goalEstimateCents(goal, index = 0) {
+    if (goal.contribution != null) return goal.contribution;
     if (!goal.auto || !goal.target || !goal.end) return null;
     const count = goalDueCount(goal, goal.end);
     if (!count) return null;
@@ -74,9 +75,11 @@ async function readGoalSchedules(userId) {
         };
     }
     return goals.map(row => ({
-        id: row.GoalID, name: row.Name, category: row.Category, type: row.GoalType,
+        id: row.GoalID, name: row.Name, category: row.Category,
+        type: row.GoalType === "date" && row.ContributionAmount != null ? "fixed" : row.GoalType,
         frequency: row.Frequency, start: row.StartDate, end: row.EndDate,
         target: row.TargetAmount === null ? null : toCents(row.TargetAmount), auto: row.AutoCalculate,
+        contribution: row.ContributionAmount == null ? null : toCents(row.ContributionAmount),
         closed: row.Status === "closed", closedDate: row.ClosedDate, reason: row.ClosingReason,
         contributions: byGoal.get(row.GoalID) || {}
     }));

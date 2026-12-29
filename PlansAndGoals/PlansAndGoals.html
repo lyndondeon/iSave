@@ -7,7 +7,7 @@
         <title>Plans and Goals | iSave</title>
         <!-- Stylesheets in cascade order -->
         <link rel="stylesheet" href="../AppBase.css" />
-        <link rel="stylesheet" href="PlansAndGoalsCSS.css" />
+        <link rel="stylesheet" href="PlansAndGoalsCSS.css?v=goals-3" />
         <link rel="stylesheet" href="../UniversalCSS.css" />
         <link rel="stylesheet" href="../PaymentDialogs.css" />
         <link rel="stylesheet" href="../UniversalResponsive.css" />
@@ -331,15 +331,46 @@
                         <div class="form-group full-width" role="radiogroup" aria-labelledby="typeLabel" aria-describedby="typeHint">
                             <span id="typeLabel">Goal type</span>
                             <div class="goal-options">
-                                <label><input type="radio" name="goalType" value="amount" />Target Amount</label>
-                                <label><input type="radio" name="goalType" value="date" />Target Date</label>
-                                <label><input type="radio" name="goalType" value="custom" checked />Custom Plan</label>
+                                <label>
+                                    <input type="radio" name="goalType" value="amount" />
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <circle cx="12" cy="12" r="9.5" />
+                                        <circle cx="12" cy="12" r="5.5" />
+                                        <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+                                    </svg>
+                                    Target Amount
+                                </label>
+                                <label>
+                                    <input type="radio" name="goalType" value="date" />
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <rect x="3" y="5" width="18" height="16" rx="3" />
+                                        <path d="M7 3v4m10-4v4M3 10h18m-13 5 2.5 2.5L16 13" />
+                                    </svg>
+                                    Target Date
+                                </label>
+                                <label>
+                                    <input type="radio" name="goalType" value="fixed" />
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M3 10a9 9 0 0 1 15.5-4L21 9m0-5v5h-5M21 14a9 9 0 0 1-15.5 4L3 15m0 5v-5h5" />
+                                        <circle cx="12" cy="12" r="3" />
+                                    </svg>
+                                    Fixed Contribution
+                                </label>
+                                <label>
+                                    <input type="radio" name="goalType" value="custom" checked />
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M3 7h4m5 0h9M3 17h9m5 0h4" />
+                                        <circle cx="9.5" cy="7" r="2.5" />
+                                        <circle cx="14.5" cy="17" r="2.5" />
+                                    </svg>
+                                    Custom Plan
+                                </label>
                             </div>
                             <p class="field-hint" id="typeHint"></p>
                         </div>
                         <div class="form-group full-width">
                             <div class="date-label-row">
-                                <label for="goalAmount">Target amount</label>
+                                <label for="goalAmount" id="targetLabel">Target amount</label>
                                 <label class="toggle">
                                     <input id="setAmount" type="checkbox" checked />
                                     <span class="toggle-track" aria-hidden="true"></span>
@@ -382,7 +413,7 @@
 
                         <div class="form-group full-width">
                             <div class="date-label-row">
-                                <label for="goalEstimate">Estimated amount per contribution</label>
+                                <label for="goalEstimate">Amount per Contribution</label>
                                 <label class="toggle">
                                     <input id="autoCalculate" type="checkbox" checked />
                                     <span class="toggle-track" aria-hidden="true"></span>
@@ -391,7 +422,7 @@
                             </div>
                             <div class="amount-field">
                                 <span aria-hidden="true">₱</span>
-                                <input id="goalEstimate" class="input" value="0.00" readonly aria-describedby="estimateHint" />
+                                <input id="goalEstimate" class="input" inputmode="decimal" maxlength="18" placeholder="0.00" disabled aria-describedby="estimateHint" />
                                 <svg class="goal-lock" aria-hidden="true"><use href="#lockIcon" /></svg>
                             </div>
                             <p class="field-hint" id="estimateHint" aria-live="polite"></p>
@@ -418,7 +449,7 @@
         <script src="../PaymentDialog.js"></script>
         <script src="../PaymentHistory.js"></script>
         <script src="../Archive.js"></script>
-        <script src="GoalSchedule.js"></script>
-        <script src="PlansAndGoalsJS.js"></script>
+        <script src="GoalSchedule.js?v=goals-2"></script>
+        <script src="PlansAndGoalsJS.js?v=goals-2"></script>
     </body>
 </html>

@@ -1,5 +1,13 @@
 # iSave
 
+## Plans and Goals
+
+To save ₱2,000 every month, select **Add Goal**, choose **Monthly** and **Fixed Contribution**, then enter **2,000** under **Amount per Contribution**. The first payment is due on the start date. Each payment still needs your confirmation.
+
+**Target Amount** lets you choose how much to save each time until you reach the target. **Target Date** lets you save any amount until the end date. For a fixed amount with an optional deadline, choose **Fixed Contribution** and turn on **Set date** if needed.
+
+In **Custom Plan**, use **Set amount** and **Set date** to choose the limits. With both on, the target is divided among all due dates, including the start date and any due date on the end date. With only a target, contributions stay variable. With the target off, enter the amount per contribution. If a date is set, the projected total is shown for reference and the plan ends by date.
+
 ## v1.3.0 Add Transaction
 
 Sign in and select **Add Transaction** in the sidebar. The shortcuts use the signed-in user's accounts, unpaid bills, loan balances and goal schedules. Opening the page or a payment list only reads records. Each save calls one Supabase function.
@@ -9,6 +17,8 @@ To track cash on hand, turn on **Cash** in **Add Bank / E-Wallet** and enter the
 **Bank Transfer** moves money between banks and e-wallets. For cash, open **Withdraw/Deposit**. The **Deposit** toggle starts off for withdrawals. Turn it on to deposit cash into a bank or e-wallet. The source covers the amount plus any fee. The destination receives the full amount. Only the fee counts as an expense. Without a registered Cash account, only the bank or e-wallet balance changes.
 
 # Database migrations
+
+Apply [Fixed goal contributions](supabase/migrations/20261229134357_support_fixed_goal_contributions.sql) once after the existing v1.3.0 migrations and before deploying the updated goal form. Skip it if the migration is already recorded.
 
 For v1.3.0, apply [Income and withdrawals](supabase/migrations/20261229054058_add_income_and_withdrawals.sql) after the goal payment sources migration. It adds owner-only detail tables and the `record_income` and `record_withdrawal` functions. The existing transfer and payroll functions use the Manila calendar day when validating dates. The migration does not backfill or rewrite any user records.
 

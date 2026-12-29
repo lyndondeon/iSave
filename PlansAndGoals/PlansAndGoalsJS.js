@@ -77,7 +77,7 @@ function renderGoals(goals, archived, openGoal) {
     set("goalUpcomingCount", upcoming.length);
     set("goalListCount", visible.length + (visible.length === 1 ? " goal" : " goals"));
 }
-// Target amount and estimates are stored in centavos, independent of display formatting.
+// Keep both amount inputs in centavos until the database boundary.
 function parseGoalAmount(value) {
     const text = value.trim();
     if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(text)) return null;
@@ -111,7 +111,8 @@ function setupGoalForm(userId, refresh) {
             start: start.value, frequency: frequency.value,
             target: setAmount.checked ? parseGoalAmount(amount.value) : null,
             end: setDate.checked ? end.value : null,
-            auto: auto.checked && !auto.disabled
+            auto: auto.checked,
+            contribution: estimate.disabled ? null : parseGoalAmount(estimate.value)
         };
     }
 
@@ -140,33 +141,47 @@ function setupGoalForm(userId, refresh) {
     }
 
     function updatePreview() {
-        const goal = readGoal();
+        const goal = viewing?.goal ?? readGoal();
+        const count = goal.start && goal.end && goal.end >= goal.start ? goalDueCount(goal, goal.end) : 0;
+        const custom = goal.type === "custom";
+        const project = custom && !setAmount.checked && setDate.checked && (!viewing || goal.contribution != null);
+        const projected = count * (goal.contribution ?? 0);
+        const amountError = "Enter an amount from ₱0.01 to ₱999,999,999,999.99 with up to two decimal places.";
         name.setCustomValidity(name.value && !goal.name ? "Enter a goal name." : "");
-        amount.setCustomValidity(setAmount.checked && amount.value && !goal.target
-            ? "Enter an amount from ₱0.01 to ₱999,999,999,999.99 with up to two decimal places." : "");
+        amount.setCustomValidity(setAmount.checked && amount.value && !goal.target ? amountError : "");
+        estimate.setCustomValidity(!estimate.disabled && estimate.value && !goal.contribution ? amountError :
+            project && !Number.isSafeInteger(projected) ? "Reduce the amount or shorten the duration." : "");
+        // A projection must never become a target that closes a date-only plan early.
+        byId("targetLabel").textContent = project ? "Target amount (projected)" : "Target amount";
+        if (!setAmount.checked) {
+            amount.value = project && Number.isSafeInteger(projected) ? number.format(projected / 100)
+                : custom && !setDate.checked ? "0.00" : "";
+        }
+        if (estimate.disabled) {
+            const cents = goal.contribution ?? (count ? goalEstimateCents(goal) : null);
+            estimate.value = cents == null ? "" : number.format(cents / 100);
+            estimate.placeholder = goal.auto && setDate.checked ? "0.00" : "Variable";
+        }
         end.min = start.value;
         start.nextElementSibling.textContent = formatDate(start.value);
         end.nextElementSibling.textContent = setDate.checked ? formatDate(end.value) : "No end date";
         byId("frequencyHint").textContent = start.value ? goalFrequencyText(goal)[1] : "";
-        const hints = {
-            amount: "Ends when you reach your target amount. There is no deadline.",
-            date: "Ends on the selected date. Save any amount each time.",
-            custom: "Ends when you reach the target amount or the end date, whichever comes first."
-        };
-        let hint = hints[type.value];
-        if (type.value === "custom" && (!setAmount.checked || !setDate.checked)) {
-            hint = setAmount.checked ? hints.amount : setDate.checked ? hints.date : "Save any amount with no deadline.";
-        }
+        let hint;
+        if (goal.type === "fixed") {
+            hint = viewing ? "The same amount is due on each scheduled date."
+                : "Enter the amount to save each time. Turn on Set date to choose a duration or end date.";
+        } else if (setAmount.checked && setDate.checked) hint = "Ends when you reach the target amount or the end date, whichever comes first.";
+        else if (setAmount.checked) hint = "Ends when you reach your target amount. There is no deadline.";
+        else if (setDate.checked) hint = "Ends on the selected date. There is no required total.";
+        else hint = "Save regularly with no target amount or deadline.";
         byId("typeHint").textContent = hint;
-        estimate.value = number.format((goalEstimateCents(goal) ?? 0) / 100);
         let message;
-        if (!setAmount.checked && !setDate.checked) message = "Set a target amount and end date to calculate an estimate.";
-        else if (!setAmount.checked) message = "Set a target amount to calculate the amount per contribution.";
-        else if (!setDate.checked) message = "Set an end date to calculate the amount per contribution.";
-        else if (!goal.auto) message = "Auto-calculate is off. Choose how much to save on each due date.";
-        else if (!goal.start || !goal.end || goal.end < goal.start) message = "Choose an end date on or after the start date.";
+        if (!estimate.disabled && !goal.contribution) message = "Enter the amount to save on each due date.";
+        else if (goal.contribution && !setDate.checked) message = "The same amount is due every " + goalIntervals[goal.frequency].unit + ".";
+        else if (goal.auto && !setDate.checked) message = "Without an end date, the amount cannot be calculated. Choose how much to save each time.";
+        else if (!goal.auto && !goal.contribution) message = "Choose how much to save on each due date.";
+        else if (!count) message = "Choose an end date on or after the start date.";
         else {
-            const count = goalDueCount(goal, goal.end);
             message = count === 1 ? "One contribution on " + formatDate(goal.start) + "."
                 : count + " " + goalIntervals[goal.frequency].label.toLowerCase()
                     + " contributions, including your first on " + formatDate(goal.start) + ".";
@@ -175,6 +190,21 @@ function setupGoalForm(userId, refresh) {
     }
 
     function updateLocks() {
+        const custom = type.value === "custom";
+        const fixed = type.value === "fixed";
+        setAmount.closest("label").hidden = auto.closest("label").hidden = !custom;
+        setDate.closest("label").hidden = !custom && !fixed;
+        setAmount.disabled = auto.disabled = !custom;
+        setDate.disabled = !custom && !fixed;
+        auto.checked = viewing ? viewing.goal.auto : custom && setAmount.checked;
+
+        const manual = fixed || (custom && !auto.checked);
+        if (manual && estimate.disabled) estimate.value = "";
+        estimate.disabled = !manual || Boolean(viewing);
+        estimate.required = !estimate.disabled;
+        if (manual) estimate.placeholder = "0.00";
+
+        if (amount.disabled && setAmount.checked) amount.value = "";
         amount.disabled = !setAmount.checked;
         amount.placeholder = amount.disabled ? "" : "0.00";
         if (amount.disabled) amount.value = "";
@@ -187,23 +217,18 @@ function setupGoalForm(userId, refresh) {
             unit.value = "months";
             calculateEnd();
         }
-        auto.disabled = amount.disabled || end.disabled;
-        if (auto.disabled) auto.checked = false;
-        estimate.disabled = !auto.checked;
     }
 
     form.addEventListener("input", event => {
         const field = event.target;
         if (field.name === "goalType") {
-            setAmount.checked = type.value !== "date";
-            setDate.checked = type.value !== "amount";
-            auto.checked = type.value === "custom";
+            setAmount.checked = type.value === "amount" || type.value === "custom";
+            setDate.checked = type.value === "date" || type.value === "custom";
             updateLocks();
-        } else if (field === setAmount || field === setDate) {
-            type.value = "custom";
+        } else if (field === setAmount || field === setDate || field === auto) {
+            // A custom plan takes either a target or a contribution as input.
+            if (field === auto) setAmount.checked = auto.checked;
             updateLocks();
-        } else if (field === auto) {
-            estimate.disabled = !auto.checked;
         } else if (field === end) {
             manualDate = true;
             calculateDuration();
@@ -215,13 +240,15 @@ function setupGoalForm(userId, refresh) {
         }
         updatePreview();
     });
-    amount.addEventListener("focus", () => {
-        if (parseGoalAmount(amount.value)) amount.value = amount.value.replaceAll(",", "");
-    });
-    amount.addEventListener("blur", () => {
-        const cents = parseGoalAmount(amount.value);
-        if (cents) amount.value = number.format(cents / 100);
-    });
+    for (const field of [amount, estimate]) {
+        field.addEventListener("focus", () => {
+            if (parseGoalAmount(field.value)) field.value = field.value.replaceAll(",", "");
+        });
+        field.addEventListener("blur", () => {
+            const cents = parseGoalAmount(field.value);
+            if (cents) field.value = number.format(cents / 100);
+        });
+    }
 
     let viewing = null;
     let saving = false;
@@ -266,7 +293,6 @@ function setupGoalForm(userId, refresh) {
             amount.value = goal.target ? number.format(goal.target / 100) : "";
             setDate.checked = Boolean(goal.end);
             end.value = goal.end || "";
-            auto.checked = goal.auto;
             calculateDuration();
             archive.onclick = () => requestArchive("goal", goal.id, goal.name, userId, hide, refresh,
                 !goal.target && goal.end === getTodayDate());
@@ -316,10 +342,13 @@ function setupGoalForm(userId, refresh) {
 }
 
 function goalRow(goal) {
+    // The existing schema stores fixed plans with an end date as dated plans.
+    const storedType = goal.type === "fixed" && goal.end ? "date" : goal.type;
     return {
         Name: goal.name, Category: goal.category, StartDate: goal.start, Frequency: goal.frequency,
-        GoalType: goal.type, TargetAmount: goal.target === null ? null : goal.target / 100,
-        EndDate: goal.end, AutoCalculate: goal.auto
+        GoalType: storedType, TargetAmount: goal.target === null ? null : goal.target / 100,
+        EndDate: goal.end, AutoCalculate: goal.auto,
+        ContributionAmount: goal.contribution == null ? null : goal.contribution / 100
     };
 }
 
